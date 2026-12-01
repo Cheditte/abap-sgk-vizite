@@ -1,0 +1,14 @@
+{
+  "name": "abap-sgk-vizite",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Development checks for abap-sgk-vizite",
+  "license": "MIT",
+  "scripts": {
+    "lint": "abaplint",
+    "check700": "python -I tools/chk700.py src"
+  },
+  "devDependencies": {
+    "@abaplint/cli": "2.120.92"
+  }
+}

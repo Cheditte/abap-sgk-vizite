@@ -1,0 +1,24 @@
+{
+  "global": {
+    "files": "/src/**/*.*"
+  },
+  "dependencies": [
+    {
+      "url": "https://github.com/abaplint/deps",
+      "folder": "/deps",
+      "files": "/src/**/*.*"
+    }
+  ],
+  "syntax": {
+    "version": "v700",
+    "errorNamespace": "^(Z|Y|LCL_|LIF_|LTC_|LCX_|LTD_|LTH_)"
+  },
+  "rules": {
+    "parser_error": true,
+    "check_syntax": true,
+    "unknown_types": true,
+    "line_length": {
+      "length": 72
+    }
+  }
+}
