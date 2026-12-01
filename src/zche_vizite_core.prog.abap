@@ -251,6 +251,15 @@ CLASS LCL_VIZITE_TEXT IMPLEMENTATION.
         LV_EN = `SGK &1: &2`.
         LV_TR = `SGK &1: &2`.
 
+      WHEN 'UNSURE'.
+
+        CONCATENATE `SGK may have processed it; check in Vizite`
+                    ` before sending again. Stopped.`
+                    INTO LV_EN.
+        CONCATENATE `SGK işlemiş olabilir; yeniden göndermeden`
+                    ` önce Vizite'de bakın. Durduruldu.`
+                    INTO LV_TR.
+
       WHEN 'LOGIN'.
 
         CONCATENATE `SGK 105: user, workplace code or password`
