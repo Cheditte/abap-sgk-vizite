@@ -324,6 +324,17 @@ FORM MAIN.
 
   ENDIF.
 
+  " kurulumda olmayan isyeri: baska isyerinin sifresi kullanilmaz
+  IF P_KEY IS INITIAL.
+
+    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
+      IV_EN = `Workplace not in ZCHE_VIZITE_SETUP; enter it there`
+      IV_TR = `İşyeri ZCHE_VIZITE_SETUP'ta yok; önce orada girin` ).
+    MESSAGE LV_TEXT TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+
+  ENDIF.
+
   CREATE OBJECT LO_CLIENT
     EXPORTING
       IV_DESTINATION     = P_DEST

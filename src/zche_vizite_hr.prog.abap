@@ -75,6 +75,7 @@ CLASS LCL_VIZITE_HR DEFINITION FINAL.
 
     TYPES: BEGIN OF TY_ABSENCE,
              PERNR TYPE N LENGTH 8,
+             SUBTY TYPE C LENGTH 4,
              BEGDA TYPE D,
              ENDDA TYPE D,
            END OF TY_ABSENCE,
@@ -134,9 +135,11 @@ CLASS LCL_VIZITE_HR DEFINITION FINAL.
         !IT_AREAS       TYPE LCL_VIZITE_CONFIG=>TY_AREAS OPTIONAL
       RETURNING
         VALUE(RT_ITEMS) TYPE TY_ITEMS .
+    " IV_EXACT: yalniz ayni tur ve ayni donem (HR kurali secildiyse)
     CLASS-METHODS MARK_EXISTING
       IMPORTING
         !IT_ABSENCES TYPE TY_ABSENCES
+        !IV_EXACT    TYPE ABAP_BOOL DEFAULT ABAP_FALSE
       CHANGING
         !CT_ITEMS    TYPE TY_ITEMS .
     CLASS-METHODS SUMMARY
@@ -350,6 +353,15 @@ CLASS LCL_VIZITE_HR IMPLEMENTATION.
            WHERE PERNR EQ <LS_ITEM>-PERNR
              AND BEGDA LE <LS_ITEM>-ENDDA
              AND ENDDA GE <LS_ITEM>-BEGDA.
+
+        IF IV_EXACT EQ ABAP_TRUE
+           AND ( LS_ABSENCE-SUBTY NE <LS_ITEM>-AWART
+                 OR LS_ABSENCE-BEGDA NE <LS_ITEM>-BEGDA
+                 OR LS_ABSENCE-ENDDA NE <LS_ITEM>-ENDDA ).
+
+          CONTINUE.
+
+        ENDIF.
 
         <LS_ITEM>-STATUS = STATUS-EXISTS.
         LV_TEXT = STATUS_TEXT( <LS_ITEM>-STATUS ).
@@ -615,12 +627,12 @@ FORM MAIN.
   DATA: LT_WP TYPE LCL_VIZITE_CONFIG=>TY_WORKPLACES.
 
   DATA: LS_SCREEN TYPE LIF_VIZITE=>TY_CREDENTIALS,
-        LS_WP     TYPE LCL_VIZITE_CONFIG=>TY_WORKPLACE,
         LS_TYPES  TYPE LCL_VIZITE_HR=>TY_TYPES,
         LS_POL    LIKE LINE OF LT_POL,
         LS_REPORT TYPE LIF_VIZITE=>TY_REPORT.
 
   DATA: LV_TEXT  TYPE STRING,
+        LV_CODE  TYPE STRING,
         LV_OK    TYPE ABAP_BOOL.
 
   LS_SCREEN-USER = P_USER.
@@ -639,6 +651,17 @@ FORM MAIN.
   IF P_ISY IS NOT INITIAL AND P_KEY EQ GV_KEY_INI.
 
     P_KEY = LCL_VIZITE_CONFIG=>KEY_DEST( P_ISY ).
+
+  ENDIF.
+
+  " kurulumda olmayan isyeri: baska isyerinin sifresi kullanilmaz
+  IF P_KEY IS INITIAL.
+
+    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
+      IV_EN = `Workplace not in ZCHE_VIZITE_SETUP; enter it there`
+      IV_TR = `İşyeri ZCHE_VIZITE_SETUP'ta yok; önce orada girin` ).
+    MESSAGE LV_TEXT TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
 
   ENDIF.
 
@@ -682,19 +705,35 @@ FORM MAIN.
 
   ENDLOOP.
 
-  " isyerinin personel alanlari (kurulumda verildiyse)
+  " isyeri, gercekten kullanilan kasa hedefinden bulunur
   LT_WP = LCL_VIZITE_CONFIG=>WORKPLACES( ).
 
-  IF P_ISY IS NOT INITIAL.
+  IF LT_WP IS NOT INITIAL.
 
-    GT_AREAS = LCL_VIZITE_CONFIG=>AREAS( P_ISY ).
+    LV_CODE = LCL_VIZITE_CONFIG=>WORKPLACE_OF( P_KEY ).
 
-  ELSEIF LINES( LT_WP ) EQ 1.
+    IF LV_CODE IS INITIAL.
 
-    READ TABLE LT_WP
-         INTO LS_WP
-         INDEX 1.
-    GT_AREAS = LCL_VIZITE_CONFIG=>AREAS( LS_WP-CODE ).
+      LV_TEXT = LCL_VIZITE_TEXT=>PICK(
+        IV_EN = `Key destination is not a workplace of the setup`
+        IV_TR = `Kasa hedefi kurulumdaki bir işyerine ait değil` ).
+      MESSAGE LV_TEXT TYPE 'S' DISPLAY LIKE 'E'.
+      RETURN.
+
+    ENDIF.
+
+    GT_AREAS = LCL_VIZITE_CONFIG=>AREAS( LV_CODE ).
+
+    " birden cok isyerinde eslemesiz isyeri: herkes eslesirdi
+    IF GT_AREAS IS INITIAL AND LINES( LT_WP ) GT 1.
+
+      LV_TEXT = LCL_VIZITE_TEXT=>PICK(
+        IV_EN = `This workplace has no personnel areas in the setup`
+        IV_TR = `Bu işyerinin kurulumda personel alanı yok` ).
+      MESSAGE LV_TEXT TYPE 'S' DISPLAY LIKE 'E'.
+      RETURN.
+
+    ENDIF.
 
   ENDIF.
 
@@ -727,24 +766,32 @@ FORM MAIN.
               IV_NAME    = LCL_VIZITE_CONFIG=>NAME-OVERLAP
               IV_DEFAULT = 'SKIP' ).
 
-  IF GV_CONF NE 'HR'.
+  " ayni kayit hicbir kuralda ikinci kez yazilmaz
+  PERFORM READ_ABSENCES CHANGING LT_ABSENCES LV_OK.
 
-    PERFORM READ_ABSENCES CHANGING LT_ABSENCES LV_OK.
+  IF LV_OK EQ ABAP_FALSE.
 
-    IF LV_OK EQ ABAP_FALSE.
-
-      " cakisma denetlenemedi: hicbir sey yazilmaz
-      RETURN.
-
-    ENDIF.
-
-    CALL METHOD LCL_VIZITE_HR=>MARK_EXISTING
-      EXPORTING
-        IT_ABSENCES = LT_ABSENCES
-      CHANGING
-        CT_ITEMS    = GT_ITEMS.
+    " cakisma denetlenemedi: hicbir sey yazilmaz
+    RETURN.
 
   ENDIF.
+
+  IF GV_CONF EQ 'HR'.
+
+    LV_OK = ABAP_TRUE.
+
+  ELSE.
+
+    LV_OK = ABAP_FALSE.
+
+  ENDIF.
+
+  CALL METHOD LCL_VIZITE_HR=>MARK_EXISTING
+    EXPORTING
+      IT_ABSENCES = LT_ABSENCES
+      IV_EXACT    = LV_OK
+    CHANGING
+      CT_ITEMS    = GT_ITEMS.
 
   PERFORM CONFIRM_AND_WRITE USING LO_CLIENT.
 
@@ -841,7 +888,8 @@ FORM READ_IDS USING IT_REPORTS TYPE LIF_VIZITE=>TY_REPORTS
       LS_ID-ENDDA = LS_ROW-ENDDA.
 
       " personel alani yalniz isyeri eslemesi varsa okunur
-      IF GT_AREAS IS NOT INITIAL AND LV_BEGIN IS NOT INITIAL.
+      IF GT_AREAS IS NOT INITIAL AND LV_BEGIN IS NOT INITIAL
+         AND LV_BEGIN CO '0123456789'.
 
         CONCATENATE `PERNR = '` LS_ROW-PERNR `' AND BEGDA <= '`
                     LV_BEGIN `' AND ENDDA >= '` LV_BEGIN `'`
@@ -915,7 +963,7 @@ FORM READ_ABSENCES CHANGING CT_ABSENCES
 
     TRY.
 
-        SELECT PERNR BEGDA ENDDA
+        SELECT PERNR SUBTY BEGDA ENDDA
           FROM ('PA2001')
           INTO CORRESPONDING FIELDS OF TABLE LT_ROWS
           WHERE (LV_WHERE).
@@ -1380,6 +1428,7 @@ CLASS LTC_HR DEFINITION FINAL FOR TESTING.
     METHODS COUNTS FOR TESTING.
     METHODS END_BY_CONTROL_DATE FOR TESTING.
     METHODS OTHER_WORKPLACE FOR TESTING.
+    METHODS EXACT_DUPLICATE_ONLY FOR TESTING.
 
     METHODS REPORTS
       RETURNING
@@ -1821,6 +1870,72 @@ CLASS LTC_HR IMPLEMENTATION.
     CL_AUNIT_ASSERT=>ASSERT_EQUALS(
       ACT = LS_ITEM-STATUS
       EXP = LCL_VIZITE_HR=>STATUS-OTHER_WP ).
+
+  ENDMETHOD.
+
+  METHOD EXACT_DUPLICATE_ONLY.
+
+    DATA: LT_REPORTS  TYPE LIF_VIZITE=>TY_REPORTS,
+          LT_IDS      TYPE LCL_VIZITE_HR=>TY_IDS,
+          LT_ITEMS    TYPE LCL_VIZITE_HR=>TY_ITEMS,
+          LT_ABSENCES TYPE LCL_VIZITE_HR=>TY_ABSENCES.
+
+    DATA: LS_TYPES   TYPE LCL_VIZITE_HR=>TY_TYPES,
+          LS_ITEM    TYPE LCL_VIZITE_HR=>TY_ITEM,
+          LS_ABSENCE TYPE LCL_VIZITE_HR=>TY_ABSENCE.
+
+    LT_REPORTS = REPORTS( ).
+    LT_IDS = IDS( ).
+    LS_TYPES = TYPES( ).
+
+    LT_ITEMS = LCL_VIZITE_HR=>MAP( IT_REPORTS = LT_REPORTS
+                                   IT_IDS     = LT_IDS
+                                   IS_TYPES   = LS_TYPES ).
+
+    " cakisan ama ayni olmayan kayit: HR kuralinda HR karar verir
+    LS_ABSENCE-PERNR = '00001001'.
+    LS_ABSENCE-SUBTY = '0100'.
+    LS_ABSENCE-BEGDA = '20261104'.
+    LS_ABSENCE-ENDDA = '20261104'.
+    APPEND LS_ABSENCE TO LT_ABSENCES.
+
+    CALL METHOD LCL_VIZITE_HR=>MARK_EXISTING
+      EXPORTING
+        IT_ABSENCES = LT_ABSENCES
+        IV_EXACT    = ABAP_TRUE
+      CHANGING
+        CT_ITEMS    = LT_ITEMS.
+
+    READ TABLE LT_ITEMS
+         INTO LS_ITEM
+         INDEX 1.
+
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS(
+      ACT = LS_ITEM-STATUS
+      EXP = LCL_VIZITE_HR=>STATUS-MATCHED ).
+
+    " ayni tur ve donem: ikinci kez yazilmaz
+    LS_ABSENCE-SUBTY = '0200'.
+    LS_ABSENCE-BEGDA = '20261103'.
+    LS_ABSENCE-ENDDA = '20261105'.
+    APPEND LS_ABSENCE TO LT_ABSENCES.
+
+    CALL METHOD LCL_VIZITE_HR=>MARK_EXISTING
+      EXPORTING
+        IT_ABSENCES = LT_ABSENCES
+        IV_EXACT    = ABAP_TRUE
+      CHANGING
+        CT_ITEMS    = LT_ITEMS.
+
+    CLEAR LS_ITEM.
+
+    READ TABLE LT_ITEMS
+         INTO LS_ITEM
+         INDEX 1.
+
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS(
+      ACT = LS_ITEM-STATUS
+      EXP = LCL_VIZITE_HR=>STATUS-EXISTS ).
 
   ENDMETHOD.
 

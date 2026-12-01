@@ -431,7 +431,10 @@ CLASS LCL_VIZITE_SETUP IMPLEMENTATION.
 
 ENDCLASS.
 
+DATA: GT_AREA_INI TYPE RANGE OF CHAR8.
+
 DATA: GV_CONF    TYPE STRING,
+      GV_ISY_INI TYPE C LENGTH 10,
       GV_COUNTED TYPE ABAP_BOOL.
 
 INITIALIZATION.
@@ -505,6 +508,8 @@ FORM LOAD_SCREEN.
                IV_NAME    = LCL_VIZITE_CONFIG=>NAME-ID_FIELD
                IV_DEFAULT = 'MERNI' ).
 
+  CLEAR: R_ID1, R_ID2, R_ID3.
+
   IF LV_TABLE EQ 'PA0770' AND LV_FIELD EQ 'MERNI'.
 
     R_ID1 = ABAP_TRUE.
@@ -553,7 +558,16 @@ FORM LOAD_SCREEN.
   GV_CONF = LCL_VIZITE_CONFIG=>GET(
               IV_NAME    = LCL_VIZITE_CONFIG=>NAME-MAX
               IV_DEFAULT = '10' ).
-  P_MAX = GV_CONF.
+
+  IF GV_CONF CO '0123456789 '.
+
+    P_MAX = GV_CONF.
+
+  ELSE.
+
+    P_MAX = 10.
+
+  ENDIF.
   GV_CONF = LCL_VIZITE_CONFIG=>GET( LCL_VIZITE_CONFIG=>NAME-FULL_TC ).
   P_FULL = GV_CONF.
   GV_CONF = LCL_VIZITE_CONFIG=>GET(
@@ -573,6 +587,7 @@ FORM LOAD_SCREEN.
          INDEX 1.
 
     P_ISY = LS_WP-CODE.
+    GV_ISY_INI = P_ISY.
     LT_AREAS = LCL_VIZITE_CONFIG=>AREAS( LS_WP-CODE ).
 
     LOOP AT LT_AREAS INTO LV_AREA.
@@ -583,6 +598,7 @@ FORM LOAD_SCREEN.
       LS_AREA-OPTION = 'EQ'.
       LS_AREA-LOW = LV_AREA.
       APPEND LS_AREA TO S_AREA.
+      APPEND LS_AREA TO GT_AREA_INI.
 
       CLEAR: LV_AREA.
 
@@ -653,10 +669,13 @@ FORM SAVE.
 
   DATA: LV_TEXT   TYPE STRING,
         LV_KEY    TYPE RFCDEST,
+        LV_OLDKEY TYPE RFCDEST,
         LV_OLD    TYPE STRING,
         LV_PREFIX TYPE STRING,
         LV_NAME   TYPE TVARVC-NAME,
-        LV_AREA   TYPE LCL_VIZITE_CONFIG=>TY_AREA.
+        LV_AREA   TYPE LCL_VIZITE_CONFIG=>TY_AREA,
+        LV_KEYOK  TYPE ABAP_BOOL,
+        LV_AREAS  TYPE ABAP_BOOL.
 
   PERFORM GET_SETTINGS CHANGING LS_SET.
 
@@ -690,35 +709,103 @@ FORM SAVE.
 
   ENDIF.
 
-  LT_ROWS = LCL_VIZITE_SETUP=>BUILD_ROWS( LS_SET ).
+  " 1. SGK hedefi: yoksa kurulur, varsa dokunulmaz
+  PERFORM ENSURE_SGK_DEST.
 
-  " isyeri: kasa hedefi ve personel alanlari
+  " 2. isyerinin kasa hedefi; isyeri satiri yalniz basarida yazilir
   IF P_ISY IS NOT INITIAL.
 
     LV_KEY = LCL_VIZITE_SETUP=>KEY_DEST_NAME( P_ISY ).
+
+    PERFORM READ_PREFIX USING LV_KEY CHANGING LV_OLD.
+
+    " yeni ad henuz yoksa eski kasa (tek isyerli kurulum) okunur
+    IF LV_OLD IS INITIAL.
+
+      LV_OLDKEY = LCL_VIZITE_CONFIG=>KEY_DEST( P_ISY ).
+
+      IF LV_OLDKEY IS INITIAL.
+
+        LV_OLDKEY = LIF_VIZITE=>DEFAULT_KEY_DESTINATION.
+
+      ENDIF.
+
+      PERFORM READ_PREFIX USING LV_OLDKEY CHANGING LV_OLD.
+
+    ENDIF.
+
+    CALL METHOD LCL_VIZITE_SETUP=>BUILD_PREFIX
+      EXPORTING
+        IV_USER      = P_USER
+        IV_WORKPLACE = P_ISY
+        IV_PASSWORD  = P_PASS
+        IV_OLD       = LV_OLD
+      IMPORTING
+        EV_PREFIX    = LV_PREFIX
+        EV_ERROR     = LV_TEXT.
+
+    CLEAR: P_PASS, LV_OLD.
+
+    IF LV_TEXT IS NOT INITIAL.
+
+      WRITE: / LV_KEY, LV_TEXT.
+
+    ELSE.
+
+      PERFORM SAVE_DEST USING LV_KEY 'vizite-key.invalid' LV_PREFIX
+                              ' ' 'abap-sgk-vizite: key, do not show'
+                        CHANGING LV_KEYOK.
+
+    ENDIF.
+
+    CLEAR LV_PREFIX.
+
+  ENDIF.
+
+  " 3. TVARVC
+  LT_ROWS = LCL_VIZITE_SETUP=>BUILD_ROWS( LS_SET ).
+
+  IF LV_KEYOK EQ ABAP_TRUE.
+
     LT_WP = LCL_VIZITE_CONFIG=>WORKPLACES( ).
     LT_MORE = LCL_VIZITE_SETUP=>MERGE_WORKPLACE( IT_OLD      = LT_WP
                                                  IV_CODE     = P_ISY
                                                  IV_KEY_DEST = LV_KEY ).
     APPEND LINES OF LT_MORE TO LT_ROWS.
 
-    LOOP AT S_AREA INTO LS_AREA.
-
-      LV_AREA = LS_AREA-LOW.
-      APPEND LV_AREA TO LT_AREAS.
-
-      CLEAR: LS_AREA.
-
-    ENDLOOP.
-
-    LT_MORE = LCL_VIZITE_SETUP=>AREA_ROWS( IV_CODE  = P_ISY
-                                           IT_AREAS = LT_AREAS ).
-    APPEND LINES OF LT_MORE TO LT_ROWS.
-
     LV_NAME = LCL_VIZITE_CONFIG=>NAME-WP.
     APPEND LV_NAME TO LT_NAMES.
-    LV_NAME = LCL_VIZITE_CONFIG=>WP_NAME( P_ISY ).
-    APPEND LV_NAME TO LT_NAMES.
+
+    " alanlar bos ya da baska isyerinden kalmissa eskileri korunur
+    LV_AREAS = ABAP_TRUE.
+
+    IF S_AREA[] IS INITIAL
+       OR ( GV_ISY_INI IS NOT INITIAL AND P_ISY NE GV_ISY_INI
+            AND S_AREA[] EQ GT_AREA_INI[] ).
+
+      LV_AREAS = ABAP_FALSE.
+
+    ENDIF.
+
+    IF LV_AREAS EQ ABAP_TRUE.
+
+      LOOP AT S_AREA INTO LS_AREA.
+
+        LV_AREA = LS_AREA-LOW.
+        APPEND LV_AREA TO LT_AREAS.
+
+        CLEAR: LS_AREA.
+
+      ENDLOOP.
+
+      LT_MORE = LCL_VIZITE_SETUP=>AREA_ROWS( IV_CODE  = P_ISY
+                                             IT_AREAS = LT_AREAS ).
+      APPEND LINES OF LT_MORE TO LT_ROWS.
+
+      LV_NAME = LCL_VIZITE_CONFIG=>WP_NAME( P_ISY ).
+      APPEND LV_NAME TO LT_NAMES.
+
+    ENDIF.
 
   ENDIF.
 
@@ -774,43 +861,67 @@ FORM SAVE.
     WHERE NAME LIKE 'ZCHE_VIZITE%'.
   LCL_VIZITE_CONFIG=>SET_ROWS( LT_ROWS ).
 
-  " SM59: SGK hedefi her zaman, kasa hedefi isyeri verildiyse
-  PERFORM SAVE_DEST USING P_DEST LIF_VIZITE=>SGK_HOST
-                          LIF_VIZITE=>SGK_PATH 'X'
-                          'abap-sgk-vizite: SGK Vizite'.
+  ULINE.
 
-  IF P_ISY IS NOT INITIAL.
+ENDFORM.
 
-    PERFORM READ_PREFIX USING LV_KEY CHANGING LV_OLD.
+*&---------------------------------------------------------------------*
+*&      Form  ENSURE_SGK_DEST
+*&---------------------------------------------------------------------*
+*       Var olan hedef ezilmez (proxy, zaman asimi admin'in)
+*----------------------------------------------------------------------*
+FORM ENSURE_SGK_DEST.
 
-    CALL METHOD LCL_VIZITE_SETUP=>BUILD_PREFIX
-      EXPORTING
-        IV_USER      = P_USER
-        IV_WORKPLACE = P_ISY
-        IV_PASSWORD  = P_PASS
-        IV_OLD       = LV_OLD
-      IMPORTING
-        EV_PREFIX    = LV_PREFIX
-        EV_ERROR     = LV_TEXT.
+  DATA: LO_BACKEND TYPE REF TO LCL_VIZITE_BACKEND,
+        LO_ERROR   TYPE REF TO LCX_VIZITE.
 
-    CLEAR: P_PASS, LV_OLD.
+  DATA: LV_TYPE TYPE RFCDES-RFCTYPE,
+        LV_HOST TYPE STRING,
+        LV_TEXT TYPE STRING,
+        LV_OK   TYPE ABAP_BOOL.
 
-    IF LV_TEXT IS NOT INITIAL.
+  CREATE OBJECT LO_BACKEND.
 
-      WRITE: / LV_KEY, LV_TEXT.
+  LV_TYPE = LO_BACKEND->LIF_VIZITE_BACKEND~DESTINATION_TYPE( P_DEST ).
 
-    ELSE.
+  IF LV_TYPE IS INITIAL.
 
-      PERFORM SAVE_DEST USING LV_KEY 'vizite-key.invalid' LV_PREFIX
-                              ' ' 'abap-sgk-vizite: key, do not show'.
-
-    ENDIF.
-
-    CLEAR LV_PREFIX.
+    PERFORM SAVE_DEST USING P_DEST LIF_VIZITE=>SGK_HOST
+                            LIF_VIZITE=>SGK_PATH 'X'
+                            'abap-sgk-vizite: SGK Vizite'
+                      CHANGING LV_OK.
+    RETURN.
 
   ENDIF.
 
-  ULINE.
+  TRY.
+
+      LV_HOST = LO_BACKEND->LIF_VIZITE_BACKEND~READ_HOST( P_DEST ).
+
+    CATCH LCX_VIZITE INTO LO_ERROR.
+
+      CLEAR LV_HOST.
+
+  ENDTRY.
+
+  TRANSLATE LV_HOST TO LOWER CASE.
+  CONDENSE LV_HOST NO-GAPS.
+
+  IF LV_TYPE EQ 'G' AND LV_HOST EQ LIF_VIZITE=>SGK_HOST.
+
+    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
+      IV_EN = `SM59 exists and points to SGK; left unchanged`
+      IV_TR = `SM59 var ve SGK'yı gösteriyor; değiştirilmedi` ).
+
+  ELSE.
+
+    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
+      IV_EN = `SM59 exists but is another destination; not changed`
+      IV_TR = `Bu adla başka bir SM59 hedefi var; değiştirilmedi` ).
+
+  ENDIF.
+
+  WRITE: / P_DEST, LV_TEXT.
 
 ENDFORM.
 
@@ -823,22 +934,51 @@ FORM SAVE_DEST USING IV_NAME   TYPE RFCDEST
                      IV_HOST   TYPE CSEQUENCE
                      IV_PREFIX TYPE CSEQUENCE
                      IV_SSL    TYPE C
-                     IV_DESC   TYPE CSEQUENCE.
+                     IV_DESC   TYPE CSEQUENCE
+               CHANGING CV_OK  TYPE ABAP_BOOL.
 
   DATA: LV_HOST   TYPE RFCDISPLAY-RFCHOST,
         LV_PREFIX TYPE STRING,
         LV_SSL    TYPE RFCDISPLAY-RFCSNC,
         LV_AUTH   TYPE DESTAUTH,
         LV_ACTION TYPE C LENGTH 1,
+        LV_ACTVT  TYPE C LENGTH 2,
+        LV_SUBRC  TYPE SY-SUBRC,
         LV_TEXT   TYPE STRING.
+
+  CLEAR CV_OK.
 
   LV_HOST = IV_HOST.
   LV_PREFIX = IV_PREFIX.
   LV_SSL = IV_SSL.
   LV_AUTH = IV_NAME.
   LV_ACTION = 'I'.
+  LV_SUBRC = 2.
 
   DO 2 TIMES.
+
+    " SM59 yonetim yetkisi; ekleme 01, degistirme 02
+    IF LV_ACTION EQ 'I'.
+
+      LV_ACTVT = '01'.
+
+    ELSE.
+
+      LV_ACTVT = '02'.
+
+    ENDIF.
+
+    AUTHORITY-CHECK OBJECT 'S_RFC_ADM'
+      ID 'ACTVT'     FIELD LV_ACTVT
+      ID 'RFC_TYPE'  FIELD 'G'
+      ID 'RFCDEST'   FIELD IV_NAME
+      ID 'ICF_VALUE' DUMMY.
+    IF SY-SUBRC NE 0.
+
+      LV_SUBRC = 2.
+      EXIT.
+
+    ENDIF.
 
     CALL FUNCTION 'RFC_MODIFY_HTTP_DEST_TO_EXT'
       EXPORTING
@@ -854,7 +994,9 @@ FORM SAVE_DEST USING IV_NAME   TYPE RFCDEST
       EXCEPTIONS
         DESTINATION_ALREADY_EXIST = 1
         OTHERS                    = 2.
-    IF SY-SUBRC EQ 1 AND LV_ACTION EQ 'I'.
+    LV_SUBRC = SY-SUBRC.
+
+    IF LV_SUBRC EQ 1 AND LV_ACTION EQ 'I'.
 
       LV_ACTION = 'U'.
       CONTINUE.
@@ -867,15 +1009,15 @@ FORM SAVE_DEST USING IV_NAME   TYPE RFCDEST
 
   CLEAR LV_PREFIX.
 
-  IF SY-SUBRC EQ 0.
+  IF LV_SUBRC EQ 0.
 
     COMMIT WORK.
+    CV_OK = ABAP_TRUE.
     LV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = `SM59 saved`
                                      IV_TR = `SM59 kaydedildi` ).
 
   ELSE.
 
-    " yetki yoksa (S_RFC_ADM) elle SM59 adimlari
     LV_TEXT = LCL_VIZITE_TEXT=>PICK(
       IV_EN = `SM59 not saved (S_RFC_ADM?); see manual SM59 steps`
       IV_TR = `SM59 kaydedilemedi (S_RFC_ADM?); elle SM59 adımları` ).
@@ -1216,7 +1358,8 @@ FORM COUNT_ID USING IV_TABLE TYPE CSEQUENCE
 
   LV_TABLE = IV_TABLE.
   LV_FIELDS = IV_FIELD.
-  CONCATENATE IV_FIELD ` <> ' ' AND ENDDA >= '` SY-DATUM `'`
+  CONCATENATE IV_FIELD ` <> ' ' AND ENDDA >= '` SY-DATUM
+              `' AND BEGDA <= '` SY-DATUM `'`
               INTO LV_WHERE.
 
   TRY.
@@ -1285,11 +1428,11 @@ FORM CHECK_AWART USING IV_AWART TYPE CSEQUENCE.
 
   ENDIF.
 
-  CONCATENATE `SUBTY = '` IV_AWART `'` INTO LV_WHERE.
+  CONCATENATE `AWART = '` IV_AWART `'` INTO LV_WHERE.
 
   TRY.
 
-      SELECT SINGLE SUBTY
+      SELECT SINGLE AWART
         FROM ('T554S')
         INTO LV_SUBTY
         WHERE (LV_WHERE).
@@ -1490,7 +1633,8 @@ ENDFORM.
 *&---------------------------------------------------------------------*
 FORM CHECK_SCREEN.
 
-  DATA: LS_SET TYPE LCL_VIZITE_SETUP=>TY_SETTINGS.
+  DATA: LS_SET  TYPE LCL_VIZITE_SETUP=>TY_SETTINGS,
+        LS_AREA LIKE LINE OF S_AREA.
 
   DATA: LV_TEXT TYPE STRING.
 
@@ -1526,6 +1670,27 @@ FORM CHECK_SCREEN.
 
   ENDIF.
 
+  IF P_DEST IS INITIAL.
+
+    MESSAGE E055(00).
+
+  ENDIF.
+
+  " alan: yalniz dahil et, esit ya da desen
+  LOOP AT S_AREA INTO LS_AREA.
+
+    IF LS_AREA-SIGN NE 'I'
+       OR ( LS_AREA-OPTION NE 'EQ' AND LS_AREA-OPTION NE 'CP' ).
+
+      LV_TEXT = LCL_VIZITE_TEXT=>PICK(
+        IV_EN = `Personnel areas: include, single values or patterns`
+        IV_TR = `Personel alanı: yalnız dahil, tek değer ya da desen` ).
+      MESSAGE LV_TEXT TYPE 'E'.
+
+    ENDIF.
+
+  ENDLOOP.
+
   IF P_ISY CN '0123456789 '.
 
     LV_TEXT = LCL_VIZITE_TEXT=>PICK(
@@ -1559,7 +1724,7 @@ FORM SET_TEXTS.
 
   PERFORM ADD_TEXT USING:
     'R_SHOW' 'P' 'Show settings and checks'
-             'Ayarları ve denetimleri göster' CHANGING LT_TEXTS,
+             'Ayarları, denetimleri göster' CHANGING LT_TEXTS,
     'R_SAVE' 'P' 'Save (TVARVC and SM59)' 'Kaydet (TVARVC ve SM59)'
              CHANGING LT_TEXTS,
     'R_TEST' 'P' 'Test the SGK logon' 'SGK girişini dene'
@@ -1578,11 +1743,11 @@ FORM SET_TEXTS.
     'P_ISY' 'P' 'SGK workplace code' 'SGK işyeri kodu'
             CHANGING LT_TEXTS,
     'P_USER' 'P' 'Vizite user (else kept)'
-             'Vizite kullanıcı (boşsa korunur)' CHANGING LT_TEXTS,
+             'Vizite kullanıcısı' CHANGING LT_TEXTS,
     'P_PASS' 'P' 'Password (else kept)' 'Şifre (boşsa korunur)'
              CHANGING LT_TEXTS,
-    'S_AREA' 'S' 'Pers.area+subarea, e.g. 1000*'
-             'Personel alanı+alt alan, ör. 1000*' CHANGING LT_TEXTS,
+    'S_AREA' 'S' 'Pers.area+subarea, ie 1000*'
+             'Pers.alanı+alt alan, ör 1000*' CHANGING LT_TEXTS,
     'P_CLOSE' 'P' 'Close written reports at SGK'
               'Yazılan raporu SGK''da kapat' CHANGING LT_TEXTS,
     'P_ENDR' 'P' 'Absence end' 'Devamsızlık bitişi' CHANGING LT_TEXTS,
@@ -1590,7 +1755,7 @@ FORM SET_TEXTS.
              CHANGING LT_TEXTS,
     'P_LANG' 'P' 'Language' 'Dil' CHANGING LT_TEXTS,
     'P_MAX' 'P' 'Notices per run, at most'
-            'Çalıştırma başına en çok bildirim' CHANGING LT_TEXTS,
+            'Çalıştırmada en çok bildirim' CHANGING LT_TEXTS,
     'P_FULL' 'P' 'Allow full TC in lists'
              'Listede tam TC''ye izin ver' CHANGING LT_TEXTS,
     'P_DEST' 'P' 'SM59 SGK destination' 'SM59 SGK hedefi'

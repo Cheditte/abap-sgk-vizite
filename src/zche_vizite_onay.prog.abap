@@ -743,7 +743,16 @@ INITIALIZATION.
   GV_CONF = LCL_VIZITE_CONFIG=>GET(
               IV_NAME    = LCL_VIZITE_CONFIG=>NAME-MAX
               IV_DEFAULT = '10' ).
-  P_MAX = GV_CONF.
+
+  IF GV_CONF CO '0123456789 '.
+
+    P_MAX = GV_CONF.
+
+  ELSE.
+
+    P_MAX = 10.
+
+  ENDIF.
   P_CUT = SY-DATUM + 1.
   P_ATO = SY-DATUM.
   P_AFROM = SY-DATUM - 90.
@@ -801,6 +810,17 @@ FORM MAIN.
   IF P_ISY IS NOT INITIAL AND P_KEY EQ GV_KEY_INI.
 
     P_KEY = LCL_VIZITE_CONFIG=>KEY_DEST( P_ISY ).
+
+  ENDIF.
+
+  " kurulumda olmayan isyeri: baska isyerinin sifresi kullanilmaz
+  IF P_KEY IS INITIAL.
+
+    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
+      IV_EN = `Workplace not in ZCHE_VIZITE_SETUP; enter it there`
+      IV_TR = `İşyeri ZCHE_VIZITE_SETUP'ta yok; önce orada girin` ).
+    MESSAGE LV_TEXT TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
 
   ENDIF.
 
