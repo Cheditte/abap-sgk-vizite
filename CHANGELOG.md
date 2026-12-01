@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.1.0
+
+Initial release.
+
+- `ZCHE_VIZITE_CORE` provides SOAP requests, session handling, settings and masking.
+- `ZCHE_VIZITE_SETUP` shows checks, saves TVARVC/SM59 settings and tests Vizite logon.
+- `ZCHE_VIZITE` lists open, ID-specific and approved reports with optional read-and-close.
+- `ZCHE_VIZITE_HR` previews and writes absences in PA2001, with workplace and duplicate checks.
+- `ZCHE_VIZITE_ONAY` previews employer notifications, “not my employee” and cancellations. Live actions require per-report confirmation.
+- Application labels and results are Turkish. The [English](WALKTHROUGH.md) and [Turkish](WALKTHROUGH.tr.md) walkthroughs describe setup and operation.
+- [Validation](VALIDATION.md) records the A4H tests and the remaining live SGK and SAP HR checks.

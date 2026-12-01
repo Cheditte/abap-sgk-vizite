@@ -184,7 +184,7 @@ CLASS LCX_VIZITE IMPLEMENTATION.
 ENDCLASS.
 
 *----------------------------------------------------------------------*
-* Metinler: oturum dili Turkce ise Turkce, degilse Ingilizce
+* Metinler: SGK yalniz Turkiye'de, metinler Turkce
 *----------------------------------------------------------------------*
 CLASS LCL_VIZITE_TEXT DEFINITION FINAL.
 
@@ -197,20 +197,6 @@ CLASS LCL_VIZITE_TEXT DEFINITION FINAL.
         !IV_2          TYPE CSEQUENCE OPTIONAL
       RETURNING
         VALUE(RV_TEXT) TYPE STRING .
-    CLASS-METHODS PICK
-      IMPORTING
-        !IV_EN         TYPE CSEQUENCE
-        !IV_TR         TYPE CSEQUENCE
-      RETURNING
-        VALUE(RV_TEXT) TYPE STRING .
-    " bos: oturum dili, T Turkce, E Ingilizce
-    CLASS-METHODS SET_LANGU
-      IMPORTING
-        !IV_LANGU TYPE CSEQUENCE .
-
-  PRIVATE SECTION.
-
-    CLASS-DATA: GV_LANGU TYPE C LENGTH 1.
 
 ENDCLASS.
 
@@ -218,38 +204,29 @@ CLASS LCL_VIZITE_TEXT IMPLEMENTATION.
 
   METHOD GET.
 
-    DATA: LV_EN    TYPE STRING,
-          LV_TR    TYPE STRING,
+    DATA: LV_TR    TYPE STRING,
           LV_VALUE TYPE STRING.
 
     CASE IV_KEY.
 
       WHEN 'NO_DEST'.
 
-        LV_EN = `SM59 destination &1 is missing or not of type G`.
         LV_TR = `SM59 hedefi &1 yok ya da G tipinde değil`.
 
       WHEN 'NO_AUTH'.
 
-        LV_EN = `No authorization: S_ICF, DEST, &1`.
         LV_TR = `Yetki yok: S_ICF, DEST, &1`.
 
       WHEN 'NO_KEY'.
 
-        LV_EN = `Path prefix of &1 must be /user/workplace/password`.
         LV_TR = `&1 path prefix'i /kullanıcı/işyeri kodu/şifre olmalı`.
 
       WHEN 'NO_CONN'.
 
-        LV_EN = `No answer from SGK: &1`.
         LV_TR = `SGK'dan cevap gelmedi: &1`.
 
       WHEN 'NO_TRUST'.
 
-        CONCATENATE `STRUST does not trust uyg.sgk.gov.tr: add its`
-                    ` root certificate to SSL client Anonymous`
-                    ` (STRUST), then restart ICM or wait`
-                    INTO LV_EN.
         CONCATENATE `STRUST uyg.sgk.gov.tr'ye güvenmiyor: kök`
                     ` sertifikasını STRUST'ta SSL istemci Anonim`
                     ` PSE'sine ekleyin`
@@ -257,99 +234,52 @@ CLASS LCL_VIZITE_TEXT IMPLEMENTATION.
 
       WHEN 'BAD_TLS'.
 
-        CONCATENATE `&1 is not SSL on port 443;`
-                    ` the password is not sent`
-                    INTO LV_EN.
         CONCATENATE `&1 SSL ve 443 portu değil;`
                     ` şifre gönderilmedi`
                     INTO LV_TR.
 
       WHEN 'BAD_HOST'.
 
-        CONCATENATE `&1 does not point to uyg.sgk.gov.tr (&2);`
-                    ` the password is not sent`
-                    INTO LV_EN.
         CONCATENATE `&1 uyg.sgk.gov.tr'yi göstermiyor (&2);`
                     ` şifre gönderilmedi`
                     INTO LV_TR.
 
       WHEN 'HTTP'.
 
-        LV_EN = `SGK answered HTTP &1 &2`.
         LV_TR = `SGK HTTP &1 &2 döndü`.
 
       WHEN 'BAD_REPLY'.
 
-        LV_EN = `SGK's answer cannot be read: &1`.
         LV_TR = `SGK'nın cevabı okunamadı: &1`.
 
       WHEN 'SGK'.
 
-        LV_EN = `SGK &1: &2`.
         LV_TR = `SGK &1: &2`.
 
       WHEN 'UNSURE'.
 
-        CONCATENATE `SGK may have processed it; check in Vizite`
-                    ` before sending again. Stopped.`
-                    INTO LV_EN.
         CONCATENATE `SGK işlemiş olabilir; yeniden göndermeden`
                     ` önce Vizite'de bakın. Durduruldu.`
                     INTO LV_TR.
 
       WHEN 'LOGIN'.
 
-        CONCATENATE `SGK 105: user, workplace code or password`
-                    ` wrong; not tried again`
-                    INTO LV_EN.
         CONCATENATE `SGK 105: kullanıcı, işyeri kodu ya da şifre`
                     ` hatalı; tekrar denenmedi`
                     INTO LV_TR.
 
       WHEN OTHERS.
 
-        LV_EN = IV_KEY.
         LV_TR = IV_KEY.
 
     ENDCASE.
 
-    RV_TEXT = PICK( IV_EN = LV_EN
-                    IV_TR = LV_TR ).
+    RV_TEXT = LV_TR.
 
     LV_VALUE = IV_1.
     REPLACE ALL OCCURRENCES OF '&1' IN RV_TEXT WITH LV_VALUE.
     LV_VALUE = IV_2.
     REPLACE ALL OCCURRENCES OF '&2' IN RV_TEXT WITH LV_VALUE.
-
-  ENDMETHOD.
-
-  METHOD SET_LANGU.
-
-    GV_LANGU = IV_LANGU.
-
-  ENDMETHOD.
-
-  METHOD PICK.
-
-    DATA: LV_LANGU TYPE C LENGTH 1.
-
-    LV_LANGU = GV_LANGU.
-
-    IF LV_LANGU IS INITIAL.
-
-      LV_LANGU = SY-LANGU.
-
-    ENDIF.
-
-    IF LV_LANGU EQ 'T'.
-
-      RV_TEXT = IV_TR.
-
-    ELSE.
-
-      RV_TEXT = IV_EN.
-
-    ENDIF.
 
   ENDMETHOD.
 
@@ -581,24 +511,19 @@ CLASS LCL_VIZITE_UTIL IMPLEMENTATION.
 
       WHEN '1'.
 
-        RV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = `Work accident`
-                                         IV_TR = `İş kazası` ).
+        RV_TEXT = `İş kazası`.
 
       WHEN '2'.
 
-        RV_TEXT = LCL_VIZITE_TEXT=>PICK(
-                    IV_EN = `Occupational disease`
-                    IV_TR = `Meslek hastalığı` ).
+        RV_TEXT = `Meslek hastalığı`.
 
       WHEN '3'.
 
-        RV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = `Illness`
-                                         IV_TR = `Hastalık` ).
+        RV_TEXT = `Hastalık`.
 
       WHEN '4'.
 
-        RV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = `Maternity`
-                                         IV_TR = `Analık` ).
+        RV_TEXT = `Analık`.
 
       WHEN OTHERS.
 
@@ -610,101 +535,82 @@ CLASS LCL_VIZITE_UTIL IMPLEMENTATION.
 
   METHOD STATUS_TEXT.
 
-    DATA: LV_EN TYPE STRING,
-          LV_TR TYPE STRING.
+    DATA: LV_TR TYPE STRING.
 
     " SGK kilavuzu, "Rapor durumu" tablosu
     CASE IV_STATUS.
 
       WHEN '1'.
 
-        LV_EN = `Fit for work`.
         LV_TR = `Çalışır`.
 
       WHEN '2'.
 
-        LV_EN = `Control`.
         LV_TR = `Kontrol`.
 
       WHEN '3'.
 
-        LV_EN = `Extended`.
         LV_TR = `Devamı verildi`.
 
       WHEN '4'.
 
-        LV_EN = `Referred`.
         LV_TR = `Sevkli`.
 
       WHEN '5'.
 
-        LV_EN = `Closed by hospital`.
         LV_TR = `Hastane kapattı`.
 
       WHEN '6'.
 
-        LV_EN = `Fit for work, overlap`.
         LV_TR = `Çalışır olup çakışma var`.
 
       WHEN '7'.
 
-        LV_EN = `Control, overlap`.
         LV_TR = `Kontrol olup çakışma var`.
 
       WHEN '8'.
 
-        LV_EN = `Disability reducible, fit for work`.
         LV_TR = `Maluliyet azaltılabilir çalışır`.
 
       WHEN '9'.
 
-        LV_EN = `Disability referral, fit for work`.
         LV_TR = `Maluliyet sevk çalışır`.
 
       WHEN '10'.
 
-        LV_EN = `Maternity before birth, fit for work`.
         LV_TR = `Analık doğum öncesi çalışır`.
 
       WHEN '11'.
 
-        LV_EN = `Maternity before birth, unfit`.
         LV_TR = `Analık doğum öncesi çalışamaz`.
 
       WHEN '12'.
 
-        LV_EN = `Maternity after birth`.
         LV_TR = `Analık doğum sonrası`.
 
       WHEN '13'.
 
-        LV_EN = `Disability reducible, control`.
         LV_TR = `Maluliyet azaltılır kontrol`.
 
       WHEN '14'.
 
-        LV_EN = `Disability referral, control`.
         LV_TR = `Maluliyet sevk kontrol`.
 
       WHEN '15'.
 
-        LV_EN = `Disability reducible, control, extended`.
         LV_TR = `Maluliyet azaltılır kontrol devam verildi`.
 
       WHEN '16'.
 
-        LV_EN = `Disability referral, control, extended`.
         LV_TR = `Maluliyet sevk kontrol devam verildi`.
 
       WHEN OTHERS.
 
-        LV_EN = IV_STATUS.
         LV_TR = IV_STATUS.
 
     ENDCASE.
 
-    RV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = LV_EN
-                                     IV_TR = LV_TR ).
+    RV_TEXT = LV_TR.
 
   ENDMETHOD.
 
@@ -715,13 +621,11 @@ CLASS LCL_VIZITE_UTIL IMPLEMENTATION.
 
       WHEN '0'.
 
-        RV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = `DID NOT WORK`
-                                         IV_TR = `ÇALIŞMADI` ).
+        RV_TEXT = `ÇALIŞMADI`.
 
       WHEN '1'.
 
-        RV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = `WORKED`
-                                         IV_TR = `ÇALIŞTI` ).
+        RV_TEXT = `ÇALIŞTI`.
 
       WHEN OTHERS.
 
@@ -810,16 +714,15 @@ CLASS LCL_VIZITE_CONFIG DEFINITION FINAL.
                  END_RULE TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_END_RULE',
                  OVERLAP  TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_OVERLAP',
                  CLOSE    TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_CLOSE',
-                 LANGU    TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_LANGU',
                  MAX      TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_MAX',
                  FULL_TC  TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_FULL_TC',
                  WP       TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_WP',
                END OF NAME.
 
     CONSTANTS: BEGIN OF SOURCE,
-                 SETUP   TYPE C LENGTH 10 VALUE 'SETUP',
-                 DEFAULT TYPE C LENGTH 10 VALUE 'DEFAULT',
-                 SCREEN  TYPE C LENGTH 10 VALUE 'SCREEN',
+                 SETUP   TYPE C LENGTH 10 VALUE 'KURULUM',
+                 DEFAULT TYPE C LENGTH 10 VALUE 'VARSAYILAN',
+                 SCREEN  TYPE C LENGTH 10 VALUE 'EKRAN',
                END OF SOURCE.
 
     CLASS-METHODS LOAD .
@@ -1209,6 +1112,12 @@ CLASS LCL_VIZITE_SOAP DEFINITION FINAL.
         !IV_PATTERN    TYPE CSEQUENCE
       RETURNING
         VALUE(RO_NODE) TYPE REF TO IF_IXML_NODE .
+    " SGK bos dizi ogesini xsi:nil ile gonderebilir (WSDL nillable)
+    CLASS-METHODS ROW_EMPTY
+      IMPORTING
+        !IT_FIELDS    TYPE LIF_VIZITE=>TY_FIELDS
+      RETURNING
+        VALUE(RV_YES) TYPE ABAP_BOOL .
     CLASS-METHODS READ_ROW
       IMPORTING
         !IO_NODE         TYPE REF TO IF_IXML_NODE
@@ -1332,6 +1241,7 @@ CLASS LCL_VIZITE_SOAP IMPLEMENTATION.
           LV_REST   TYPE STRING,
           LV_BODY   TYPE STRING,
           LV_NESTED TYPE ABAP_BOOL,
+          LV_EMPTY  TYPE ABAP_BOOL,
           LV_NAME   TYPE STRING,
           LV_VALUE  TYPE STRING,
           LV_ELEM   TYPE ABAP_BOOL,
@@ -1351,7 +1261,7 @@ CLASS LCL_VIZITE_SOAP IMPLEMENTATION.
 
     IF LV_XML NA '<'.
 
-      BAD_REPLY( IV_WHY = 'no XML' ).
+      BAD_REPLY( IV_WHY = 'XML değil' ).
 
     ENDIF.
 
@@ -1367,7 +1277,7 @@ CLASS LCL_VIZITE_SOAP IMPLEMENTATION.
 
     IF LV_RESULT NE 0.
 
-      BAD_REPLY( IV_WHY = 'XML' ).
+      BAD_REPLY( IV_WHY = 'XML okunamadı' ).
 
     ENDIF.
 
@@ -1375,7 +1285,7 @@ CLASS LCL_VIZITE_SOAP IMPLEMENTATION.
 
     IF LO_ROOT IS NOT BOUND.
 
-      BAD_REPLY( IV_WHY = 'XML' ).
+      BAD_REPLY( IV_WHY = 'XML okunamadı' ).
 
     ENDIF.
 
@@ -1405,7 +1315,7 @@ CLASS LCL_VIZITE_SOAP IMPLEMENTATION.
 
     IF LO_RETURN IS NOT BOUND.
 
-      BAD_REPLY( IV_WHY = 'no ...Return' ).
+      BAD_REPLY( IV_WHY = '...Return öğesi yok' ).
 
     ENDIF.
 
@@ -1435,7 +1345,14 @@ CLASS LCL_VIZITE_SOAP IMPLEMENTATION.
           IF LV_NESTED EQ ABAP_FALSE.
 
             LT_FIELDS = READ_ROW( LO_CHILD ).
-            APPEND LT_FIELDS TO ET_ROWS.
+            LV_EMPTY = ROW_EMPTY( LT_FIELDS ).
+
+            IF LV_EMPTY EQ ABAP_FALSE.
+
+              APPEND LT_FIELDS TO ET_ROWS.
+
+            ENDIF.
+
             CLEAR LT_FIELDS.
 
           ENDIF.
@@ -1447,7 +1364,14 @@ CLASS LCL_VIZITE_SOAP IMPLEMENTATION.
             IF LO_ITEM->GET_TYPE( ) EQ IF_IXML_NODE=>CO_NODE_ELEMENT.
 
               LT_FIELDS = READ_ROW( LO_ITEM ).
-              APPEND LT_FIELDS TO ET_ROWS.
+              LV_EMPTY = ROW_EMPTY( LT_FIELDS ).
+
+              IF LV_EMPTY EQ ABAP_FALSE.
+
+                APPEND LT_FIELDS TO ET_ROWS.
+
+              ENDIF.
+
               CLEAR LT_FIELDS.
 
             ENDIF.
@@ -1490,9 +1414,35 @@ CLASS LCL_VIZITE_SOAP IMPLEMENTATION.
 
     IF ES_ANSWER-CODE IS INITIAL.
 
-      BAD_REPLY( IV_WHY = 'no sonucKod' ).
+      BAD_REPLY( IV_WHY = 'sonucKod yok' ).
 
     ENDIF.
+
+  ENDMETHOD.
+
+  METHOD ROW_EMPTY.
+
+    DATA: LS_FIELD TYPE LIF_VIZITE=>TY_FIELD.
+
+    DATA: LV_VALUE TYPE STRING.
+
+    RV_YES = ABAP_TRUE.
+
+    LOOP AT IT_FIELDS INTO LS_FIELD.
+
+      LV_VALUE = LS_FIELD-VALUE.
+      CONDENSE LV_VALUE.
+
+      IF LV_VALUE IS NOT INITIAL.
+
+        RV_YES = ABAP_FALSE.
+        EXIT.
+
+      ENDIF.
+
+      CLEAR: LS_FIELD.
+
+    ENDLOOP.
 
   ENDMETHOD.
 
@@ -1918,7 +1868,7 @@ CLASS LCL_VIZITE_BACKEND IMPLEMENTATION.
 
         CATCH CX_ROOT.
 
-          RS_HTTP-BODY = `(not UTF-8)`.
+          RS_HTTP-BODY = `(UTF-8 değil)`.
 
       ENDTRY.
 
@@ -3288,7 +3238,7 @@ CLASS LTC_UTIL IMPLEMENTATION.
     DATA: LV_TEXT TYPE STRING.
 
     LV_TEXT = LCL_VIZITE_UTIL=>VAKA_TEXT( '3' ).
-    IF LV_TEXT NE `Hastalık` AND LV_TEXT NE `Illness`.
+    IF LV_TEXT NE `Hastalık`.
 
       CL_AUNIT_ASSERT=>FAIL( MSG = 'vaka 3' ).
 
@@ -3299,7 +3249,7 @@ CLASS LTC_UTIL IMPLEMENTATION.
                                     EXP = `9` ).
 
     LV_TEXT = LCL_VIZITE_UTIL=>NITELIK_TEXT( '0' ).
-    IF LV_TEXT NE `ÇALIŞMADI` AND LV_TEXT NE `DID NOT WORK`.
+    IF LV_TEXT NE `ÇALIŞMADI`.
 
       CL_AUNIT_ASSERT=>FAIL( MSG = 'nitelik 0' ).
 
@@ -3378,6 +3328,7 @@ CLASS LTC_SOAP DEFINITION FINAL FOR TESTING.
     METHODS READS_ITEMS FOR TESTING RAISING LCX_VIZITE.
     METHODS READS_TYPED_ITEMS FOR TESTING RAISING LCX_VIZITE.
     METHODS READS_FLAT_ARRAY FOR TESTING RAISING LCX_VIZITE.
+    METHODS SKIPS_NIL_ITEMS FOR TESTING RAISING LCX_VIZITE.
     METHODS SPLITS_FULL_NAME FOR TESTING.
     METHODS READS_FAULT FOR TESTING.
     METHODS REJECTS_TEXT FOR TESTING.
@@ -3628,6 +3579,38 @@ CLASS LTC_SOAP IMPLEMENTATION.
     LV_LINES = LINES( LT_ROWS ).
     CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_LINES
                                     EXP = 2 ).
+
+  ENDMETHOD.
+
+  METHOD SKIPS_NIL_ITEMS.
+
+    DATA: LT_ROWS TYPE LIF_VIZITE=>TY_ROWS.
+
+    DATA: LV_XML   TYPE STRING,
+          LV_LINES TYPE I.
+
+    " WSDL: dizi ogeleri nillable; bos oge satir sayilmaz
+    CONCATENATE '<raporBeanArray>'
+                '<RaporBean xsi:nil="true"/>'
+                '<RaporBean><TCKIMLIKNO>10000000146</TCKIMLIKNO>'
+                '<VAKA>3</VAKA></RaporBean>'
+                '</raporBeanArray>'
+                '<tarihSorguBean><TarihSorguBean xsi:nil="true"/>'
+                '</tarihSorguBean>'
+                '<sonucKod>0</sonucKod>'
+                INTO LV_XML.
+    LV_XML = LTH_VIZITE=>ENVELOPE( IV_METHOD = 'raporAramaKimlikNo'
+                                   IV_INNER  = LV_XML ).
+
+    CALL METHOD LCL_VIZITE_SOAP=>PARSE
+      EXPORTING
+        IV_XML  = LV_XML
+      IMPORTING
+        ET_ROWS = LT_ROWS.
+
+    LV_LINES = LINES( LT_ROWS ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_LINES
+                                    EXP = 1 ).
 
   ENDMETHOD.
 

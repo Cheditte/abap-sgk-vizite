@@ -58,7 +58,6 @@ SELECTION-SCREEN BEGIN OF BLOCK B_DEF WITH FRAME TITLE T_DEF.
 PARAMETERS: P_CLOSE AS CHECKBOX,
             P_ENDR TYPE C LENGTH 7 AS LISTBOX VISIBLE LENGTH 40,
             P_OVLP TYPE C LENGTH 4 AS LISTBOX VISIBLE LENGTH 40,
-            P_LANG TYPE C LENGTH 1 AS LISTBOX VISIBLE LENGTH 20,
             P_MAX TYPE I,
             P_FULL AS CHECKBOX,
             P_DEST TYPE RFCDEST.
@@ -81,7 +80,6 @@ CLASS LCL_VIZITE_SETUP DEFINITION FINAL.
              END_RULE TYPE C LENGTH 7,
              OVERLAP  TYPE C LENGTH 4,
              CLOSE    TYPE C LENGTH 1,
-             LANGU    TYPE C LENGTH 1,
              MAX      TYPE I,
              FULL_TC  TYPE C LENGTH 1,
              DEST     TYPE RFCDEST,
@@ -217,9 +215,6 @@ CLASS LCL_VIZITE_SETUP IMPLEMENTATION.
 
     ENDIF.
 
-    ADD( EXPORTING IV_NAME = LCL_VIZITE_CONFIG=>NAME-LANGU
-                   IV_LOW  = IS_SET-LANGU
-         CHANGING  CT_ROWS = RT_ROWS ).
 
     LV_MAX = IS_SET-MAX.
     CONDENSE LV_MAX.
@@ -340,18 +335,14 @@ CLASS LCL_VIZITE_SETUP IMPLEMENTATION.
     IF LV_USER IS INITIAL OR LV_WP IS INITIAL
        OR LV_PASSWORD IS INITIAL.
 
-      EV_ERROR = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `User, workplace code and password are needed`
-        IV_TR = `Kullanıcı, işyeri kodu ve şifre gerekli` ).
+      EV_ERROR = `Kullanıcı, işyeri kodu ve şifre gerekli`.
       RETURN.
 
     ENDIF.
 
     IF LV_USER CA '/' OR LV_WP CA '/'.
 
-      EV_ERROR = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `User and workplace code cannot contain /`
-        IV_TR = `Kullanıcı ve işyeri kodunda / olamaz` ).
+      EV_ERROR = `Kullanıcı ve işyeri kodunda / olamaz`.
       RETURN.
 
     ENDIF.
@@ -389,43 +380,32 @@ CLASS LCL_VIZITE_SETUP IMPLEMENTATION.
 
     IF LV_NAMES CN 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/'.
 
-      RV_TEXT = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `TC table or field name is not valid`
-        IV_TR = `TC tablo ya da alan adı geçersiz` ).
+      RV_TEXT = `TC tablo ya da alan adı geçersiz`.
       RETURN.
 
     ENDIF.
 
     IF IS_SET-MAX LT 1 OR IS_SET-MAX GT 50.
 
-      RV_TEXT = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `At most per run: 1-50`
-        IV_TR = `Çalıştırma başına en çok: 1-50` ).
+      RV_TEXT = `Çalıştırma başına en çok: 1-50`.
       RETURN.
 
     ENDIF.
 
     IF IS_SET-END_RULE NE 'END' AND IS_SET-END_RULE NE 'KONTROL'.
 
-      RV_TEXT = `END_RULE: END / KONTROL`.
+      RV_TEXT = `Bitiş kuralı: END ya da KONTROL`.
       RETURN.
 
     ENDIF.
 
     IF IS_SET-OVERLAP NE 'SKIP' AND IS_SET-OVERLAP NE 'HR'.
 
-      RV_TEXT = `OVERLAP: SKIP / HR`.
+      RV_TEXT = `Çakışma kuralı: SKIP ya da HR`.
       RETURN.
 
     ENDIF.
 
-    IF IS_SET-LANGU NE SPACE AND IS_SET-LANGU NE 'T'
-       AND IS_SET-LANGU NE 'E'.
-
-      RV_TEXT = `LANGU: T / E`.
-      RETURN.
-
-    ENDIF.
 
   ENDMETHOD.
 
@@ -439,8 +419,6 @@ DATA: GV_CONF    TYPE STRING,
 
 INITIALIZATION.
 
-  GV_CONF = LCL_VIZITE_CONFIG=>GET( LCL_VIZITE_CONFIG=>NAME-LANGU ).
-  LCL_VIZITE_TEXT=>SET_LANGU( GV_CONF ).
   PERFORM SET_TEXTS.
   PERFORM LOAD_SCREEN.
 
@@ -553,8 +531,6 @@ FORM LOAD_SCREEN.
               IV_NAME    = LCL_VIZITE_CONFIG=>NAME-OVERLAP
               IV_DEFAULT = 'SKIP' ).
   P_OVLP = GV_CONF.
-  GV_CONF = LCL_VIZITE_CONFIG=>GET( LCL_VIZITE_CONFIG=>NAME-LANGU ).
-  P_LANG = GV_CONF.
   GV_CONF = LCL_VIZITE_CONFIG=>GET(
               IV_NAME    = LCL_VIZITE_CONFIG=>NAME-MAX
               IV_DEFAULT = '10' ).
@@ -642,7 +618,6 @@ FORM GET_SETTINGS CHANGING CS_SET TYPE LCL_VIZITE_SETUP=>TY_SETTINGS.
   CS_SET-END_RULE = P_ENDR.
   CS_SET-OVERLAP = P_OVLP.
   CS_SET-CLOSE = P_CLOSE.
-  CS_SET-LANGU = P_LANG.
   CS_SET-MAX = P_MAX.
   CS_SET-FULL_TC = P_FULL.
   CS_SET-DEST = P_DEST.
@@ -701,9 +676,7 @@ FORM SAVE.
       OTHERS                         = 6.
   IF SY-SUBRC NE 0.
 
-    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-      IV_EN = `No authorization to change TVARVC (STVARV)`
-      IV_TR = `TVARVC'yi (STVARV) değiştirme yetkiniz yok` ).
+    LV_TEXT = `TVARVC'yi (STVARV) değiştirme yetkiniz yok`.
     MESSAGE LV_TEXT TYPE 'S' DISPLAY LIKE 'E'.
     RETURN.
 
@@ -753,7 +726,7 @@ FORM SAVE.
     ELSE.
 
       PERFORM SAVE_DEST USING LV_KEY 'vizite-key.invalid' LV_PREFIX
-                              ' ' 'abap-sgk-vizite: key, do not show'
+                              ' ' 'abap-sgk-vizite: kasa, gösterme'
                         CHANGING LV_KEYOK.
 
     ENDIF.
@@ -848,9 +821,7 @@ FORM SAVE.
 
   COMMIT WORK.
 
-  LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-    IV_EN = `Settings saved to TVARVC. Transport: STVARV, Transport`
-    IV_TR = `Ayarlar TVARVC'ye yazıldı. Taşıma: STVARV, Taşı` ).
+  LV_TEXT = `Ayarlar TVARVC'ye yazıldı. Taşıma: STVARV, Taşı`.
   WRITE: / LV_TEXT.
 
   " LOAD yeniden okusun
@@ -909,15 +880,11 @@ FORM ENSURE_SGK_DEST.
 
   IF LV_TYPE EQ 'G' AND LV_HOST EQ LIF_VIZITE=>SGK_HOST.
 
-    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-      IV_EN = `SM59 exists and points to SGK; left unchanged`
-      IV_TR = `SM59 var ve SGK'yı gösteriyor; değiştirilmedi` ).
+    LV_TEXT = `SM59 var ve SGK'yı gösteriyor; değiştirilmedi`.
 
   ELSE.
 
-    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-      IV_EN = `SM59 exists but is another destination; not changed`
-      IV_TR = `Bu adla başka bir SM59 hedefi var; değiştirilmedi` ).
+    LV_TEXT = `Bu adla başka bir SM59 hedefi var; değiştirilmedi`.
 
   ENDIF.
 
@@ -990,14 +957,11 @@ FORM SAVE_DEST USING IV_NAME   TYPE RFCDEST
 
     COMMIT WORK.
     CV_OK = ABAP_TRUE.
-    LV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = `SM59 saved`
-                                     IV_TR = `SM59 kaydedildi` ).
+    LV_TEXT = `SM59 kaydedildi`.
 
   ELSE.
 
-    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-      IV_EN = `SM59 not saved (S_RFC_ADM?); see manual SM59 steps`
-      IV_TR = `SM59 kaydedilemedi (S_RFC_ADM?); elle SM59 adımları` ).
+    LV_TEXT = `SM59 kaydedilemedi (S_RFC_ADM?); elle SM59 adımları`.
 
   ENDIF.
 
@@ -1057,9 +1021,7 @@ FORM TEST.
   TRY.
 
       LO_CLIENT->TEST_LOGIN( ).
-      LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `Logon to SGK works (token received, not shown)`
-        IV_TR = `SGK girişi çalışıyor (token alındı, gösterilmez)` ).
+      LV_TEXT = `SGK girişi çalışıyor (token alındı, gösterilmez)`.
 
     CATCH LCX_VIZITE INTO LO_ERROR.
 
@@ -1102,8 +1064,7 @@ FORM SHOW.
 
   CREATE OBJECT LO_BACKEND.
 
-  LV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = `Effective settings`
-                                   IV_TR = `Etkin ayarlar` ).
+  LV_TEXT = `Etkin ayarlar`.
   FORMAT INTENSIFIED ON.
   WRITE: / LV_TEXT.
   FORMAT INTENSIFIED OFF.
@@ -1118,7 +1079,6 @@ FORM SHOW.
   APPEND LCL_VIZITE_CONFIG=>NAME-END_RULE TO LT_NAMES.
   APPEND LCL_VIZITE_CONFIG=>NAME-OVERLAP TO LT_NAMES.
   APPEND LCL_VIZITE_CONFIG=>NAME-CLOSE TO LT_NAMES.
-  APPEND LCL_VIZITE_CONFIG=>NAME-LANGU TO LT_NAMES.
   APPEND LCL_VIZITE_CONFIG=>NAME-MAX TO LT_NAMES.
   APPEND LCL_VIZITE_CONFIG=>NAME-FULL_TC TO LT_NAMES.
 
@@ -1139,8 +1099,7 @@ FORM SHOW.
   SKIP.
 
   " isyerleri; sifre hic gosterilmez, kullanici maskeli
-  LV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = `Workplaces`
-                                   IV_TR = `İşyerleri` ).
+  LV_TEXT = `İşyerleri`.
   FORMAT INTENSIFIED ON.
   WRITE: / LV_TEXT.
   FORMAT INTENSIFIED OFF.
@@ -1165,16 +1124,13 @@ FORM SHOW.
 
         LS_CRED = LCL_VIZITE_UTIL=>PARSE_KEY( LV_PREFIX ).
         LV_TEXT = LCL_VIZITE_UTIL=>MASK_TCKN( LS_CRED-USER ).
-        LV_PART = LCL_VIZITE_TEXT=>PICK( IV_EN = 'password set'
-                                         IV_TR = 'şifre kayıtlı' ).
+        LV_PART = 'şifre kayıtlı'.
         CONCATENATE LV_TEXT '/' LS_CRED-WORKPLACE '/' LV_PART
                     INTO LV_TEXT SEPARATED BY SPACE.
 
       CATCH LCX_VIZITE INTO LO_ERROR.
 
-        LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-          IV_EN = 'key missing or not /user/workplace/password'
-          IV_TR = 'kasa yok ya da /kullanıcı/işyeri/şifre değil' ).
+        LV_TEXT = 'kasa yok ya da /kullanıcı/işyeri/şifre değil'.
 
     ENDTRY.
 
@@ -1202,8 +1158,7 @@ FORM SHOW.
 
   SKIP.
 
-  LV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = `Checks`
-                                   IV_TR = `Denetimler` ).
+  LV_TEXT = `Denetimler`.
   FORMAT INTENSIFIED ON.
   WRITE: / LV_TEXT.
   FORMAT INTENSIFIED OFF.
@@ -1256,9 +1211,7 @@ FORM SHOW.
 
   ELSE.
 
-    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-      IV_EN = 'missing: no SAP HR, ZCHE_VIZITE_HR cannot write'
-      IV_TR = 'yok: SAP HR yok, ZCHE_VIZITE_HR yazamaz' ).
+    LV_TEXT = 'yok: SAP HR yok, ZCHE_VIZITE_HR yazamaz'.
     WRITE: / 'P2001', LV_TEXT.
 
   ENDIF.
@@ -1349,8 +1302,7 @@ FORM COUNT_ID USING IV_TABLE TYPE CSEQUENCE
 
     CATCH CX_SY_DYNAMIC_OSQL_ERROR INTO LO_ERROR.
 
-      LV_1 = LCL_VIZITE_TEXT=>PICK( IV_EN = 'not in this system'
-                                    IV_TR = 'bu sistemde yok' ).
+      LV_1 = 'bu sistemde yok'.
       CONCATENATE IV_TABLE '-' IV_FIELD `: ` LV_1 INTO CV_TEXT.
       RETURN.
 
@@ -1378,9 +1330,7 @@ FORM COUNT_ID USING IV_TABLE TYPE CSEQUENCE
   LV_2 = LV_VALID.
   CONDENSE: LV_1, LV_2.
 
-  CV_TEXT = LCL_VIZITE_TEXT=>PICK(
-    IV_EN = `&T-&F: &1 filled (first 5000), &2 valid TC numbers`
-    IV_TR = `&T-&F: &1 dolu (ilk 5000), &2 geçerli TC` ).
+  CV_TEXT = `&T-&F: &1 dolu (ilk 5000), &2 geçerli TC`.
   REPLACE '&T' IN CV_TEXT WITH IV_TABLE.
   REPLACE '&F' IN CV_TEXT WITH IV_FIELD.
   REPLACE '&1' IN CV_TEXT WITH LV_1.
@@ -1426,8 +1376,7 @@ FORM CHECK_AWART USING IV_AWART TYPE CSEQUENCE.
 
   ELSE.
 
-    LV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = 'not in T554S'
-                                     IV_TR = 'T554S''te yok' ).
+    LV_TEXT = 'T554S''te yok'.
 
   ENDIF.
 
@@ -1518,46 +1467,25 @@ FORM SET_SCREEN.
   ENDIF.
 
   LS_VALUE-KEY = 'END'.
-  LS_VALUE-TEXT = LCL_VIZITE_TEXT=>PICK(
-                    IV_EN = 'Report end'
-                    IV_TR = 'Rapor bitişi' ).
+  LS_VALUE-TEXT = 'Rapor bitişi'.
   APPEND LS_VALUE TO LT_VALUES.
   LS_VALUE-KEY = 'KONTROL'.
-  LS_VALUE-TEXT = LCL_VIZITE_TEXT=>PICK(
-                    IV_EN = 'Day before back-to-work check'
-                    IV_TR = 'İş başı kontrolünden bir gün önce' ).
+  LS_VALUE-TEXT = 'İş başı kontrolünden bir gün önce'.
   APPEND LS_VALUE TO LT_VALUES.
 
   PERFORM SET_LIST USING 'P_ENDR' LT_VALUES.
   CLEAR LT_VALUES.
 
   LS_VALUE-KEY = 'SKIP'.
-  LS_VALUE-TEXT = LCL_VIZITE_TEXT=>PICK(
-                    IV_EN = 'Overlap: skip'
-                    IV_TR = 'Çakışma: yazma' ).
+  LS_VALUE-TEXT = 'Çakışma: yazma'.
   APPEND LS_VALUE TO LT_VALUES.
   LS_VALUE-KEY = 'HR'.
-  LS_VALUE-TEXT = LCL_VIZITE_TEXT=>PICK(
-                    IV_EN = 'Overlap: HR collision rules'
-                    IV_TR = 'Çakışma: HR çakışma kuralları' ).
+  LS_VALUE-TEXT = 'Çakışma: HR çakışma kuralları'.
   APPEND LS_VALUE TO LT_VALUES.
 
   PERFORM SET_LIST USING 'P_OVLP' LT_VALUES.
   CLEAR LT_VALUES.
 
-  LS_VALUE-KEY = ' '.
-  LS_VALUE-TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = 'Logon language'
-                                         IV_TR = 'Oturum dili' ).
-  APPEND LS_VALUE TO LT_VALUES.
-  LS_VALUE-KEY = 'T'.
-  LS_VALUE-TEXT = 'Türkçe'.
-  APPEND LS_VALUE TO LT_VALUES.
-  LS_VALUE-KEY = 'E'.
-  LS_VALUE-TEXT = 'English'.
-  APPEND LS_VALUE TO LT_VALUES.
-
-  PERFORM SET_LIST USING 'P_LANG' LT_VALUES.
-  CLEAR LT_VALUES.
 
   LOOP AT SCREEN.
 
@@ -1625,9 +1553,7 @@ FORM CHECK_SCREEN.
 
   IF SY-UCOMM EQ 'SJOB' AND P_PASS IS NOT INITIAL.
 
-    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-      IV_EN = `Run the setup in dialog when you type a password`
-      IV_TR = `Şifre girildiyse kurulumu ön planda çalıştırın` ).
+    LV_TEXT = `Şifre girildiyse kurulumu ön planda çalıştırın`.
     MESSAGE LV_TEXT TYPE 'E'.
 
   ENDIF.
@@ -1659,9 +1585,7 @@ FORM CHECK_SCREEN.
     IF LS_AREA-SIGN NE 'I'
        OR ( LS_AREA-OPTION NE 'EQ' AND LS_AREA-OPTION NE 'CP' ).
 
-      LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `Personnel areas: include, single values or patterns`
-        IV_TR = `Personel alanı: yalnız dahil, tek değer ya da desen` ).
+      LV_TEXT = `Personel alanı: yalnız dahil, tek değer ya da desen`.
       MESSAGE LV_TEXT TYPE 'E'.
 
     ENDIF.
@@ -1670,9 +1594,7 @@ FORM CHECK_SCREEN.
 
   IF P_ISY CN '0123456789 '.
 
-    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-      IV_EN = `Workplace code: digits only`
-      IV_TR = `İşyeri kodu yalnız rakam` ).
+    LV_TEXT = `İşyeri kodu yalnız rakam`.
     MESSAGE LV_TEXT TYPE 'E'.
 
   ENDIF.
@@ -1686,56 +1608,42 @@ FORM SET_TEXTS.
 
   DATA: LT_TEXTS TYPE STANDARD TABLE OF RSSELTEXTS.
 
-  T_ACT = LCL_VIZITE_TEXT=>PICK( IV_EN = 'What to do'
-                                 IV_TR = 'Ne yapılsın' ).
-  T_ID = LCL_VIZITE_TEXT=>PICK( IV_EN = 'Where is the TC number'
-                                IV_TR = 'TC numarası nerede' ).
-  T_AW = LCL_VIZITE_TEXT=>PICK(
-           IV_EN = 'Absence type per case'
-           IV_TR = 'Vaka başına devamsızlık türü' ).
-  T_WP = LCL_VIZITE_TEXT=>PICK(
-           IV_EN = 'Workplace (SGK) and personnel areas'
-           IV_TR = 'İşyeri (SGK) ve personel alanları' ).
-  T_DEF = LCL_VIZITE_TEXT=>PICK( IV_EN = 'Defaults'
-                                 IV_TR = 'Varsayılanlar' ).
+  T_ACT = 'Ne yapılsın'.
+  T_ID = 'TC numarası nerede'.
+  T_AW = 'Vaka başına devamsızlık türü'.
+  T_WP = 'İşyeri (SGK) ve personel alanları'.
+  T_DEF = 'Varsayılanlar'.
 
   PERFORM ADD_TEXT USING:
-    'R_SHOW' 'P' 'Show settings and checks'
-             'Ayarları, denetimleri göster' CHANGING LT_TEXTS,
-    'R_SAVE' 'P' 'Save (TVARVC and SM59)' 'Kaydet (TVARVC ve SM59)'
+    'R_SHOW' 'P' 'Ayarları, denetimleri göster' CHANGING LT_TEXTS,
+    'R_SAVE' 'P' 'Kaydet (TVARVC ve SM59)'
              CHANGING LT_TEXTS,
-    'R_TEST' 'P' 'Test the SGK logon' 'SGK girişini dene'
+    'R_TEST' 'P' 'SGK girişini dene'
              CHANGING LT_TEXTS,
-    'R_ID1' 'P' 'PA0770-MERNI' 'PA0770-MERNI' CHANGING LT_TEXTS,
-    'R_ID2' 'P' 'PA0002-PERID' 'PA0002-PERID' CHANGING LT_TEXTS,
-    'R_ID3' 'P' 'Other table and field' 'Başka tablo ve alan'
+    'R_ID1' 'P' 'PA0770-MERNI' CHANGING LT_TEXTS,
+    'R_ID2' 'P' 'PA0002-PERID' CHANGING LT_TEXTS,
+    'R_ID3' 'P' 'Başka tablo ve alan'
             CHANGING LT_TEXTS,
-    'P_IDTAB' 'P' 'Table' 'Tablo' CHANGING LT_TEXTS,
-    'P_IDFLD' 'P' 'Field' 'Alan' CHANGING LT_TEXTS,
-    'P_AW1' 'P' 'Work accident' 'İş kazası' CHANGING LT_TEXTS,
-    'P_AW2' 'P' 'Occupational disease' 'Meslek hastalığı'
+    'P_IDTAB' 'P' 'Tablo' CHANGING LT_TEXTS,
+    'P_IDFLD' 'P' 'Alan' CHANGING LT_TEXTS,
+    'P_AW1' 'P' 'İş kazası' CHANGING LT_TEXTS,
+    'P_AW2' 'P' 'Meslek hastalığı'
             CHANGING LT_TEXTS,
-    'P_AW3' 'P' 'Illness' 'Hastalık' CHANGING LT_TEXTS,
-    'P_AW4' 'P' 'Maternity' 'Analık' CHANGING LT_TEXTS,
-    'P_ISY' 'P' 'SGK workplace code' 'SGK işyeri kodu'
+    'P_AW3' 'P' 'Hastalık' CHANGING LT_TEXTS,
+    'P_AW4' 'P' 'Analık' CHANGING LT_TEXTS,
+    'P_ISY' 'P' 'SGK işyeri kodu'
             CHANGING LT_TEXTS,
-    'P_USER' 'P' 'Vizite user (else kept)'
-             'Vizite kullanıcısı' CHANGING LT_TEXTS,
-    'P_PASS' 'P' 'Password (else kept)' 'Şifre (boşsa korunur)'
+    'P_USER' 'P' 'Vizite kullanıcısı' CHANGING LT_TEXTS,
+    'P_PASS' 'P' 'Şifre (boşsa korunur)'
              CHANGING LT_TEXTS,
-    'S_AREA' 'S' 'Pers.area+subarea, ie 1000*'
-             'Pers.alanı+alt alan, ör 1000*' CHANGING LT_TEXTS,
-    'P_CLOSE' 'P' 'Close written reports at SGK'
-              'Yazılan raporu SGK''da kapat' CHANGING LT_TEXTS,
-    'P_ENDR' 'P' 'Absence end' 'Devamsızlık bitişi' CHANGING LT_TEXTS,
-    'P_OVLP' 'P' 'Existing absences' 'Var olan devamsızlık'
+    'S_AREA' 'S' 'Pers.alanı+alt alan, ör 1000*' CHANGING LT_TEXTS,
+    'P_CLOSE' 'P' 'Yazılan raporu SGK''da kapat' CHANGING LT_TEXTS,
+    'P_ENDR' 'P' 'Devamsızlık bitişi' CHANGING LT_TEXTS,
+    'P_OVLP' 'P' 'Var olan devamsızlık'
              CHANGING LT_TEXTS,
-    'P_LANG' 'P' 'Language' 'Dil' CHANGING LT_TEXTS,
-    'P_MAX' 'P' 'Notices per run, at most'
-            'Çalıştırmada en çok bildirim' CHANGING LT_TEXTS,
-    'P_FULL' 'P' 'Allow full TC in lists'
-             'Listede tam TC''ye izin ver' CHANGING LT_TEXTS,
-    'P_DEST' 'P' 'SM59 SGK destination' 'SM59 SGK hedefi'
+    'P_MAX' 'P' 'Çalıştırmada en çok bildirim' CHANGING LT_TEXTS,
+    'P_FULL' 'P' 'Listede tam TC''ye izin ver' CHANGING LT_TEXTS,
+    'P_DEST' 'P' 'SM59 SGK hedefi'
              CHANGING LT_TEXTS.
 
   CALL FUNCTION 'SELECTION_TEXTS_MODIFY'
@@ -1758,7 +1666,6 @@ ENDFORM.
 *&---------------------------------------------------------------------*
 FORM ADD_TEXT USING IV_NAME TYPE CSEQUENCE
                     IV_KIND TYPE CSEQUENCE
-                    IV_EN   TYPE CSEQUENCE
                     IV_TR   TYPE CSEQUENCE
               CHANGING CT_TEXTS TYPE STANDARD TABLE.
 
@@ -1766,8 +1673,7 @@ FORM ADD_TEXT USING IV_NAME TYPE CSEQUENCE
 
   LS_TEXT-NAME = IV_NAME.
   LS_TEXT-KIND = IV_KIND.
-  LS_TEXT-TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = IV_EN
-                                        IV_TR = IV_TR ).
+  LS_TEXT-TEXT = IV_TR.
   APPEND LS_TEXT TO CT_TEXTS.
 
 ENDFORM.
@@ -1825,7 +1731,7 @@ CLASS LTC_SETUP IMPLEMENTATION.
 
     LV_LINES = LINES( LT_ROWS ).
     CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_LINES
-                                    EXP = 13 ).
+                                    EXP = 12 ).
 
     " okuyan taraf ayni degerleri gorur
     LCL_VIZITE_CONFIG=>SET_ROWS( LT_ROWS ).
