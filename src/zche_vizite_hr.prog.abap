@@ -107,16 +107,16 @@ CLASS LCL_VIZITE_HR DEFINITION FINAL.
            TY_ITEMS TYPE STANDARD TABLE OF TY_ITEM WITH DEFAULT KEY.
 
     CONSTANTS: BEGIN OF STATUS,
-                 MATCHED   TYPE C LENGTH 10 VALUE 'MATCHED',
-                 NOT_FOUND TYPE C LENGTH 10 VALUE 'NOT_FOUND',
-                 AMBIGUOUS TYPE C LENGTH 10 VALUE 'AMBIGUOUS',
-                 NO_TYPE   TYPE C LENGTH 10 VALUE 'NO_TYPE',
-                 OTHER_WP  TYPE C LENGTH 10 VALUE 'OTHER_WP',
-                 NO_PERIOD TYPE C LENGTH 10 VALUE 'NO_PERIOD',
-                 EXISTS    TYPE C LENGTH 10 VALUE 'EXISTS',
-                 CHECKED   TYPE C LENGTH 10 VALUE 'CHECKED',
-                 WRITTEN   TYPE C LENGTH 10 VALUE 'WRITTEN',
-                 ERROR     TYPE C LENGTH 10 VALUE 'ERROR',
+                 MATCHED   TYPE C LENGTH 10 VALUE 'ESLESTI',
+                 NOT_FOUND TYPE C LENGTH 10 VALUE 'BULUNAMADI',
+                 AMBIGUOUS TYPE C LENGTH 10 VALUE 'BELIRSIZ',
+                 NO_TYPE   TYPE C LENGTH 10 VALUE 'TUR_YOK',
+                 OTHER_WP  TYPE C LENGTH 10 VALUE 'BASKA_ISY',
+                 NO_PERIOD TYPE C LENGTH 10 VALUE 'TARIH_YOK',
+                 EXISTS    TYPE C LENGTH 10 VALUE 'ZATEN_VAR',
+                 CHECKED   TYPE C LENGTH 10 VALUE 'DENENDI',
+                 WRITTEN   TYPE C LENGTH 10 VALUE 'YAZILDI',
+                 ERROR     TYPE C LENGTH 10 VALUE 'HATA',
                END OF STATUS.
 
     CLASS-METHODS PERIOD
@@ -392,7 +392,6 @@ CLASS LCL_VIZITE_HR IMPLEMENTATION.
           LV_3       TYPE STRING,
           LV_4       TYPE STRING,
           LV_5       TYPE STRING,
-          LV_EN      TYPE STRING,
           LV_TR      TYPE STRING.
 
     LOOP AT IT_ITEMS INTO LS_ITEM.
@@ -430,12 +429,10 @@ CLASS LCL_VIZITE_HR IMPLEMENTATION.
     LV_5 = LV_OTHER.
     CONDENSE: LV_1, LV_2, LV_3, LV_4, LV_5.
 
-    LV_EN = `&1 found, &2 matched, &3 not found, &4 exist, &5 other`.
     CONCATENATE `&1 bulundu, &2 eşleşti, &3 bulunamadı,`
                 ` &4 zaten var, &5 diğer`
                 INTO LV_TR.
-    RV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = LV_EN
-                                     IV_TR = LV_TR ).
+    RV_TEXT = LV_TR.
 
     REPLACE '&1' IN RV_TEXT WITH LV_1.
     REPLACE '&2' IN RV_TEXT WITH LV_2.
@@ -447,65 +444,53 @@ CLASS LCL_VIZITE_HR IMPLEMENTATION.
 
   METHOD STATUS_TEXT.
 
-    DATA: LV_EN TYPE STRING,
-          LV_TR TYPE STRING.
+    DATA: LV_TR TYPE STRING.
 
     CASE IV_STATUS.
 
       WHEN STATUS-MATCHED.
 
-        LV_EN = `Will be written`.
         LV_TR = `Yazılacak`.
 
       WHEN STATUS-NOT_FOUND.
 
-        LV_EN = `No personnel number for this TC number`.
         LV_TR = `Bu TC için personel numarası yok`.
 
       WHEN STATUS-AMBIGUOUS.
 
-        LV_EN = `More than one personnel number; not written`.
         LV_TR = `Birden çok personel numarası; yazılmadı`.
 
       WHEN STATUS-OTHER_WP.
 
-        LV_EN = `Employee belongs to another workplace`.
         LV_TR = `Çalışan başka bir işyerine bağlı`.
 
       WHEN STATUS-NO_TYPE.
 
-        LV_EN = `No absence type for this case`.
         LV_TR = `Bu vaka için devamsızlık türü girilmemiş`.
 
       WHEN STATUS-NO_PERIOD.
 
-        LV_EN = `Report has no start and end date`.
         LV_TR = `Raporun başlangıç ve bitiş tarihi yok`.
 
       WHEN STATUS-EXISTS.
 
-        LV_EN = `An absence overlaps already; not written`.
         LV_TR = `Çakışan devamsızlık zaten var; yazılmadı`.
 
       WHEN STATUS-CHECKED.
 
-        LV_EN = `Test run: checked, rolled back`.
         LV_TR = `Test: denetlendi, geri alındı`.
 
       WHEN STATUS-WRITTEN.
 
-        LV_EN = `Written`.
         LV_TR = `Yazıldı`.
 
       WHEN OTHERS.
 
-        LV_EN = IV_STATUS.
         LV_TR = IV_STATUS.
 
     ENDCASE.
 
-    RV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = LV_EN
-                                     IV_TR = LV_TR ).
+    RV_TEXT = LV_TR.
 
   ENDMETHOD.
 
@@ -524,8 +509,6 @@ DATA: GV_CONF    TYPE STRING,
 INITIALIZATION.
 
   " kurulumdaki (ZCHE_VIZITE_SETUP) degerler; ekran ve varyant ezer
-  GV_CONF = LCL_VIZITE_CONFIG=>GET( LCL_VIZITE_CONFIG=>NAME-LANGU ).
-  LCL_VIZITE_TEXT=>SET_LANGU( GV_CONF ).
   GV_CONF = LCL_VIZITE_CONFIG=>GET(
               IV_NAME    = LCL_VIZITE_CONFIG=>NAME-DEST
               IV_DEFAULT = LIF_VIZITE=>DEFAULT_DESTINATION ).
@@ -588,9 +571,7 @@ AT SELECTION-SCREEN.
   " ekrandan sifre arka plan isinin varyantina yazilmasin
   IF SY-UCOMM EQ 'SJOB' AND P_PASS IS NOT INITIAL.
 
-    GV_CHECK = LCL_VIZITE_TEXT=>PICK(
-      IV_EN = `Background jobs read the password from SM59 only`
-      IV_TR = `Arka plan işi şifreyi yalnız SM59'dan okur` ).
+    GV_CHECK = `Arka plan işi şifreyi yalnız SM59'dan okur`.
     MESSAGE GV_CHECK TYPE 'E'.
 
   ENDIF.
@@ -657,9 +638,7 @@ FORM MAIN.
   " kurulumda olmayan isyeri: baska isyerinin sifresi kullanilmaz
   IF P_KEY IS INITIAL.
 
-    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-      IV_EN = `Workplace not in ZCHE_VIZITE_SETUP; enter it there`
-      IV_TR = `İşyeri ZCHE_VIZITE_SETUP'ta yok; önce orada girin` ).
+    LV_TEXT = `İşyeri ZCHE_VIZITE_SETUP'ta yok; önce orada girin`.
     MESSAGE LV_TEXT TYPE 'S' DISPLAY LIKE 'E'.
     RETURN.
 
@@ -714,9 +693,7 @@ FORM MAIN.
 
     IF LV_CODE IS INITIAL.
 
-      LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `Key destination is not a workplace of the setup`
-        IV_TR = `Kasa hedefi kurulumdaki bir işyerine ait değil` ).
+      LV_TEXT = `Kasa hedefi kurulumdaki bir işyerine ait değil`.
       MESSAGE LV_TEXT TYPE 'S' DISPLAY LIKE 'E'.
       RETURN.
 
@@ -727,9 +704,7 @@ FORM MAIN.
     " birden cok isyerinde eslemesiz isyeri: herkes eslesirdi
     IF GT_AREAS IS INITIAL AND LINES( LT_WP ) GT 1.
 
-      LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `This workplace has no personnel areas in the setup`
-        IV_TR = `Bu işyerinin kurulumda personel alanı yok` ).
+      LV_TEXT = `Bu işyerinin kurulumda personel alanı yok`.
       MESSAGE LV_TEXT TYPE 'S' DISPLAY LIKE 'E'.
       RETURN.
 
@@ -1027,9 +1002,7 @@ FORM CONFIRM_AND_WRITE USING IO_CLIENT TYPE REF TO LCL_VIZITE_CLIENT.
   IF P_TEST EQ ABAP_FALSE AND SY-BATCH EQ ABAP_FALSE.
 
     LV_TEXT = LCL_VIZITE_HR=>SUMMARY( GT_ITEMS ).
-    LV_QUEST = LCL_VIZITE_TEXT=>PICK(
-      IV_EN = `Write the matched absences to PA2001?`
-      IV_TR = `Eşleşen devamsızlıklar PA2001'e yazılsın mı?` ).
+    LV_QUEST = `Eşleşen devamsızlıklar PA2001'e yazılsın mı?`.
     CONCATENATE LV_TEXT LV_QUEST INTO LV_QUEST SEPARATED BY `. `.
 
     CALL FUNCTION 'POPUP_TO_CONFIRM'
@@ -1116,7 +1089,7 @@ FORM WRITE_ABSENCE CHANGING CS_ITEM TYPE LCL_VIZITE_HR=>TY_ITEM.
     CATCH CX_SY_CREATE_DATA_ERROR INTO LO_ERROR.
 
       CS_ITEM-STATUS = LCL_VIZITE_HR=>STATUS-ERROR.
-      CS_ITEM-MESSAGE = 'P2001 yok / not found (SAP HR?)'.
+      CS_ITEM-MESSAGE = 'P2001 yok (SAP HR kurulu mu?)'.
       RETURN.
 
   ENDTRY.
@@ -1238,25 +1211,25 @@ FORM SHOW.
 
   DATA: LS_LAYOUT TYPE SLIS_LAYOUT_ALV.
 
-  PERFORM ADD_FIELD USING: 'MASKED' 'TC' 'TC kimlik no'
+  PERFORM ADD_FIELD USING: 'MASKED' 'TC kimlik no'
                            CHANGING LT_FIELDCAT,
-                           'NAME' 'Name' 'Ad soyad'
+                           'NAME' 'Ad soyad'
                            CHANGING LT_FIELDCAT,
-                           'MEDULA_ID' 'Report ID' 'Rapor id'
+                           'MEDULA_ID' 'Rapor id'
                            CHANGING LT_FIELDCAT,
-                           'VAKA_TEXT' 'Case' 'Vaka'
+                           'VAKA_TEXT' 'Vaka'
                            CHANGING LT_FIELDCAT,
-                           'PERNR' 'Pers.no.' 'Personel no'
+                           'PERNR' 'Personel no'
                            CHANGING LT_FIELDCAT,
-                           'AWART' 'Absence type' 'Devamsızlık türü'
+                           'AWART' 'Devamsızlık türü'
                            CHANGING LT_FIELDCAT,
-                           'BEGDA' 'From' 'Başlangıç'
+                           'BEGDA' 'Başlangıç'
                            CHANGING LT_FIELDCAT,
-                           'ENDDA' 'To' 'Bitiş'
+                           'ENDDA' 'Bitiş'
                            CHANGING LT_FIELDCAT,
-                           'STATUS' 'Status' 'Durum'
+                           'STATUS' 'Durum'
                            CHANGING LT_FIELDCAT,
-                           'MESSAGE' 'Message' 'Açıklama'
+                           'MESSAGE' 'Açıklama'
                            CHANGING LT_FIELDCAT.
 
   LS_LAYOUT-COLWIDTH_OPTIMIZE = ABAP_TRUE.
@@ -1286,7 +1259,6 @@ ENDFORM.
 *&      Form  ADD_FIELD
 *&---------------------------------------------------------------------*
 FORM ADD_FIELD USING IV_NAME TYPE CSEQUENCE
-                     IV_EN   TYPE CSEQUENCE
                      IV_TR   TYPE CSEQUENCE
                CHANGING CT_FIELDCAT TYPE SLIS_T_FIELDCAT_ALV.
 
@@ -1294,8 +1266,7 @@ FORM ADD_FIELD USING IV_NAME TYPE CSEQUENCE
 
   DATA: LV_TEXT TYPE STRING.
 
-  LV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = IV_EN
-                                   IV_TR = IV_TR ).
+  LV_TEXT = IV_TR.
 
   LS_FIELD-FIELDNAME = IV_NAME.
   LS_FIELD-TABNAME = 'GT_ITEMS'.
@@ -1334,47 +1305,34 @@ FORM SET_TEXTS.
 
   DATA: LT_TEXTS TYPE STANDARD TABLE OF RSSELTEXTS.
 
-  T_SEL = LCL_VIZITE_TEXT=>PICK( IV_EN = 'Open reports at SGK'
-                                 IV_TR = 'SGK''daki açık raporlar' ).
-  T_MAP = LCL_VIZITE_TEXT=>PICK( IV_EN = 'SAP HR'
-                                 IV_TR = 'SAP HR' ).
-  T_RUN = LCL_VIZITE_TEXT=>PICK( IV_EN = 'Run'
-                                 IV_TR = 'Çalıştırma' ).
-  T_CON = LCL_VIZITE_TEXT=>PICK(
-            IV_EN = 'SGK connection (SM59 or typed here)'
-            IV_TR = 'SGK bağlantısı (SM59 ya da buradan)' ).
+  T_SEL = 'SGK''daki açık raporlar'.
+  T_MAP = 'SAP HR'.
+  T_RUN = 'Çalıştırma'.
+  T_CON = 'SGK bağlantısı (SM59 ya da buradan)'.
 
   PERFORM ADD_TEXT USING:
-    'P_CUT' 'P' 'Clinic date before' 'Poliklinik tarihi şundan önce'
+    'P_CUT' 'P' 'Poliklinik tarihi şundan önce'
             CHANGING LT_TEXTS,
-    'S_POL' 'S' 'Clinic date' 'Poliklinik tarihi' CHANGING LT_TEXTS,
-    'P_IDTAB' 'P' 'Table with TC number' 'TC numarası tablosu'
+    'S_POL' 'S' 'Poliklinik tarihi' CHANGING LT_TEXTS,
+    'P_IDTAB' 'P' 'TC numarası tablosu'
               CHANGING LT_TEXTS,
-    'P_IDFLD' 'P' 'Field with TC number' 'TC numarası alanı'
+    'P_IDFLD' 'P' 'TC numarası alanı'
               CHANGING LT_TEXTS,
-    'P_AW1' 'P' 'Absence type: work accident'
-            'Devamsızlık türü: iş kazası' CHANGING LT_TEXTS,
-    'P_AW2' 'P' 'Absence type: occup. disease'
-            'Devamsızlık türü: meslek hast.' CHANGING LT_TEXTS,
-    'P_AW3' 'P' 'Absence type: illness'
-            'Devamsızlık türü: hastalık' CHANGING LT_TEXTS,
-    'P_AW4' 'P' 'Absence type: maternity'
-            'Devamsızlık türü: analık' CHANGING LT_TEXTS,
-    'P_TEST' 'P' 'Test run, write nothing'
-             'Test, hiçbir şey yazma' CHANGING LT_TEXTS,
-    'P_SIM' 'P' 'Test: try in HR, roll back'
-            'Test: HR''de dene, geri al' CHANGING LT_TEXTS,
-    'P_CLOSE' 'P' 'Mark written reports as read'
-              'Yazılan raporu SGK''da kapat' CHANGING LT_TEXTS,
-    'P_DEST' 'P' 'SM59 SGK destination' 'SM59 SGK hedefi'
+    'P_AW1' 'P' 'Devamsızlık türü: iş kazası' CHANGING LT_TEXTS,
+    'P_AW2' 'P' 'Devamsızlık türü: meslek hast.' CHANGING LT_TEXTS,
+    'P_AW3' 'P' 'Devamsızlık türü: hastalık' CHANGING LT_TEXTS,
+    'P_AW4' 'P' 'Devamsızlık türü: analık' CHANGING LT_TEXTS,
+    'P_TEST' 'P' 'Test, hiçbir şey yazma' CHANGING LT_TEXTS,
+    'P_SIM' 'P' 'Test: HR''de dene, geri al' CHANGING LT_TEXTS,
+    'P_CLOSE' 'P' 'Yazılan raporu SGK''da kapat' CHANGING LT_TEXTS,
+    'P_DEST' 'P' 'SM59 SGK hedefi'
              CHANGING LT_TEXTS,
-    'P_KEY' 'P' 'SM59 key destination' 'SM59 kasa hedefi'
+    'P_KEY' 'P' 'SM59 kasa hedefi'
             CHANGING LT_TEXTS,
-    'P_USER' 'P' 'User (else from key)' 'Kullanıcı (boşsa kasadan)'
+    'P_USER' 'P' 'Kullanıcı (boşsa kasadan)'
              CHANGING LT_TEXTS,
-    'P_ISY' 'P' 'Workplace code (else key)'
-            'İşyeri kodu (boşsa kasadan)' CHANGING LT_TEXTS,
-    'P_PASS' 'P' 'Password (else from key)' 'Şifre (boşsa kasadan)'
+    'P_ISY' 'P' 'İşyeri kodu (boşsa kasadan)' CHANGING LT_TEXTS,
+    'P_PASS' 'P' 'Şifre (boşsa kasadan)'
              CHANGING LT_TEXTS.
 
   CALL FUNCTION 'SELECTION_TEXTS_MODIFY'
@@ -1397,7 +1355,6 @@ ENDFORM.
 *&---------------------------------------------------------------------*
 FORM ADD_TEXT USING IV_NAME TYPE CSEQUENCE
                     IV_KIND TYPE CSEQUENCE
-                    IV_EN   TYPE CSEQUENCE
                     IV_TR   TYPE CSEQUENCE
               CHANGING CT_TEXTS TYPE STANDARD TABLE.
 
@@ -1405,8 +1362,7 @@ FORM ADD_TEXT USING IV_NAME TYPE CSEQUENCE
 
   LS_TEXT-NAME = IV_NAME.
   LS_TEXT-KIND = IV_KIND.
-  LS_TEXT-TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = IV_EN
-                                        IV_TR = IV_TR ).
+  LS_TEXT-TEXT = IV_TR.
   APPEND LS_TEXT TO CT_TEXTS.
 
 ENDFORM.
@@ -1759,8 +1715,7 @@ CLASS LTC_HR IMPLEMENTATION.
                                    IS_TYPES   = LS_TYPES ).
     LV_TEXT = LCL_VIZITE_HR=>SUMMARY( LT_ITEMS ).
 
-    IF LV_TEXT NE `5 found, 1 matched, 1 not found, 0 exist, 3 other`
-       AND LV_TEXT NE
+    IF LV_TEXT NE
        `5 bulundu, 1 eşleşti, 1 bulunamadı, 0 zaten var, 3 diğer`.
 
       CL_AUNIT_ASSERT=>FAIL( MSG = LV_TEXT ).

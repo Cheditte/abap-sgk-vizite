@@ -108,13 +108,13 @@ CLASS LCL_VIZITE_ONAY DEFINITION FINAL.
                END OF ACTION.
 
     CONSTANTS: BEGIN OF STATUS,
-                 READY   TYPE C LENGTH 10 VALUE 'READY',
+                 READY   TYPE C LENGTH 10 VALUE 'HAZIR',
                  TEST    TYPE C LENGTH 10 VALUE 'TEST',
-                 SKIPPED TYPE C LENGTH 10 VALUE 'SKIPPED',
-                 SENT    TYPE C LENGTH 10 VALUE 'SENT',
-                 REFUSED TYPE C LENGTH 10 VALUE 'REFUSED',
-                 NOT_ASK TYPE C LENGTH 10 VALUE 'NOT_SENT',
-                 ERROR   TYPE C LENGTH 10 VALUE 'ERROR',
+                 SKIPPED TYPE C LENGTH 10 VALUE 'ATLANDI',
+                 SENT    TYPE C LENGTH 10 VALUE 'GONDERILDI',
+                 REFUSED TYPE C LENGTH 10 VALUE 'REDDEDILDI',
+                 NOT_ASK TYPE C LENGTH 10 VALUE 'GITMEDI',
+                 ERROR   TYPE C LENGTH 10 VALUE 'HATA',
                END OF STATUS.
 
     CLASS-METHODS PICK
@@ -216,9 +216,7 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
       IF LS_ID-SIGN NE 'I' OR LS_ID-OPTION NE 'EQ'.
 
-        EV_ERROR = LCL_VIZITE_TEXT=>PICK(
-          IV_EN = `Enter report IDs one by one, no patterns`
-          IV_TR = `Rapor id'lerini tek tek girin, aralık olmaz` ).
+        EV_ERROR = `Rapor id'lerini tek tek girin, aralık olmaz`.
         RETURN.
 
       ENDIF.
@@ -247,9 +245,7 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
     IF LV_MISSING IS NOT INITIAL.
 
-      EV_ERROR = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `Not in SGK's list:`
-        IV_TR = `SGK listesinde yok:` ).
+      EV_ERROR = `SGK listesinde yok:`.
       CONCATENATE EV_ERROR LV_MISSING INTO EV_ERROR.
       CLEAR ET_REPORTS.
       RETURN.
@@ -260,9 +256,7 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
       LV_LINES = IV_MAX.
       CONDENSE LV_LINES.
-      EV_ERROR = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `More reports than allowed per run (&1)`
-        IV_TR = `Bir çalıştırmada izin verilenden çok rapor (&1)` ).
+      EV_ERROR = `Bir çalıştırmada izin verilenden çok rapor (&1)`.
       REPLACE '&1' IN EV_ERROR WITH LV_LINES.
       CLEAR ET_REPORTS.
 
@@ -330,17 +324,14 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
     IF LV_YES EQ ABAP_FALSE.
 
-      RV_TEXT = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `TC number from SGK fails the check`
-        IV_TR = `SGK'dan gelen TC numarası geçersiz` ).
+      RV_TEXT = `SGK'dan gelen TC numarası geçersiz`.
       RETURN.
 
     ENDIF.
 
     IF IS_REPORT-MEDULA_ID IS INITIAL.
 
-      RV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = `No report ID`
-                                       IV_TR = `Rapor id yok` ).
+      RV_TEXT = `Rapor id yok`.
       RETURN.
 
     ENDIF.
@@ -353,8 +344,7 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
     IF IS_REPORT-VAKA NA '1234' OR STRLEN( IS_REPORT-VAKA ) NE 1.
 
-      RV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = `Case must be 1-4`
-                                       IV_TR = `Vaka 1-4 olmalı` ).
+      RV_TEXT = `Vaka 1-4 olmalı`.
       RETURN.
 
     ENDIF.
@@ -367,17 +357,14 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
     IF IS_PARAMS-NITELIK NE '0' AND IS_PARAMS-NITELIK NE '1'.
 
-      RV_TEXT = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `Choose "did not work" or "worked"`
-        IV_TR = `"Çalışmadı" ya da "çalıştı" seçin` ).
+      RV_TEXT = `"Çalışmadı" ya da "çalıştı" seçin`.
       RETURN.
 
     ENDIF.
 
     IF IV_DATE IS INITIAL.
 
-      RV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = `No notice date`
-                                       IV_TR = `Bildirim tarihi yok` ).
+      RV_TEXT = `Bildirim tarihi yok`.
       RETURN.
 
     ENDIF.
@@ -385,9 +372,7 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
     " SGK 801, 802, 803 burada, gonderimden once
     IF IV_DATE GT IS_PARAMS-TODAY.
 
-      RV_TEXT = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `801: date cannot be after today`
-        IV_TR = `801: tarih bugünden sonra olamaz` ).
+      RV_TEXT = `801: tarih bugünden sonra olamaz`.
       RETURN.
 
     ENDIF.
@@ -396,9 +381,7 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
     IF LV_END IS NOT INITIAL AND IV_DATE GT LV_END.
 
-      RV_TEXT = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `802: date cannot be after the report end`
-        IV_TR = `802: tarih rapor bitişinden sonra olamaz` ).
+      RV_TEXT = `802: tarih rapor bitişinden sonra olamaz`.
       RETURN.
 
     ENDIF.
@@ -406,9 +389,7 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
     IF IS_REPORT-POL_DATE IS NOT INITIAL
        AND IV_DATE LT IS_REPORT-POL_DATE.
 
-      RV_TEXT = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `803: date cannot be before the clinic date`
-        IV_TR = `803: tarih poliklinik tarihinden önce olamaz` ).
+      RV_TEXT = `803: tarih poliklinik tarihinden önce olamaz`.
       RETURN.
 
     ENDIF.
@@ -426,9 +407,7 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
     " arka plan isi ya da batch input: onaylari kimse vermez
     IF IV_BATCH EQ ABAP_TRUE OR IV_BINPT EQ ABAP_TRUE.
 
-      RV_TEXT = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `Live sending needs a person; not in a background job`
-        IV_TR = `Canlı gönderim onay ister; arka planda yapılmaz` ).
+      RV_TEXT = `Canlı gönderim onay ister; arka planda yapılmaz`.
 
     ELSEIF IV_AUTH EQ ABAP_FALSE.
 
@@ -455,34 +434,22 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
       WHEN ACTION-ONAY.
 
-        LV_WHAT = LCL_VIZITE_TEXT=>PICK(
-          IV_EN = `NOTICE TO SGK:`
-          IV_TR = `SGK'YA BİLDİRİM:` ).
+        LV_WHAT = `SGK'YA BİLDİRİM:`.
         CONCATENATE LV_WHAT IS_ITEM-NITELIK_TEXT
                     INTO LV_WHAT SEPARATED BY SPACE.
-        LV_TAIL = LCL_VIZITE_TEXT=>PICK(
-          IV_EN = `SGK pays the allowance on this notice. Send?`
-          IV_TR = `SGK ödeneği buna göre öder. Gönderilsin mi?` ).
+        LV_TAIL = `SGK ödeneği buna göre öder. Gönderilsin mi?`.
 
       WHEN ACTION-PERS.
 
-        LV_WHAT = LCL_VIZITE_TEXT=>PICK(
-          IV_EN = `NOT MY EMPLOYEE:`
-          IV_TR = `PERSONELİM DEĞİLDİR:` ).
-        LV_TAIL = LCL_VIZITE_TEXT=>PICK(
-          IV_EN = `The report leaves this workplace. Send?`
-          IV_TR = `Rapor bu işyerinden çıkar. Gönderilsin mi?` ).
+        LV_WHAT = `PERSONELİM DEĞİLDİR:`.
+        LV_TAIL = `Rapor bu işyerinden çıkar. Gönderilsin mi?`.
 
       WHEN OTHERS.
 
-        LV_WHAT = LCL_VIZITE_TEXT=>PICK(
-          IV_EN = `CANCEL NOTICE:`
-          IV_TR = `BİLDİRİM İPTALİ:` ).
+        LV_WHAT = `BİLDİRİM İPTALİ:`.
         CONCATENATE LV_WHAT IS_ITEM-BILDIRIM_ID INTO LV_WHAT
                     SEPARATED BY SPACE.
-        LV_TAIL = LCL_VIZITE_TEXT=>PICK(
-          IV_EN = `Not possible once SGK has paid (905). Send?`
-          IV_TR = `SGK ödediyse yapılamaz (905). Gönderilsin mi?` ).
+        LV_TAIL = `SGK ödediyse yapılamaz (905). Gönderilsin mi?`.
 
     ENDCASE.
 
@@ -539,9 +506,7 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
     IF LV_LINES EQ 0.
 
-      EV_ERROR = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `SGK lists no notice for this report`
-        IV_TR = `SGK bu rapor için bildirim göstermiyor` ).
+      EV_ERROR = `SGK bu rapor için bildirim göstermiyor`.
 
     ELSEIF LV_ID IS NOT INITIAL.
 
@@ -554,9 +519,7 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
       ELSE.
 
-        EV_ERROR = LCL_VIZITE_TEXT=>PICK(
-          IV_EN = `Notice ID not on this report; it has:`
-          IV_TR = `Bildirim id bu raporda yok; olanlar:` ).
+        EV_ERROR = `Bildirim id bu raporda yok; olanlar:`.
         CONCATENATE EV_ERROR LV_ALL INTO EV_ERROR.
 
       ENDIF.
@@ -570,9 +533,7 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
     ELSE.
 
       " hangisinin iptal edilecegini kullanici secer, tahmin yok
-      EV_ERROR = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `Several notices; enter the notice ID:`
-        IV_TR = `Birden çok bildirim var; bildirim id girin:` ).
+      EV_ERROR = `Birden çok bildirim var; bildirim id girin:`.
       CONCATENATE EV_ERROR LV_ALL INTO EV_ERROR.
 
     ENDIF.
@@ -730,8 +691,6 @@ DATA: GV_CONF    TYPE STRING,
 INITIALIZATION.
 
   " kurulumdaki (ZCHE_VIZITE_SETUP) degerler; ekran ve varyant ezer
-  GV_CONF = LCL_VIZITE_CONFIG=>GET( LCL_VIZITE_CONFIG=>NAME-LANGU ).
-  LCL_VIZITE_TEXT=>SET_LANGU( GV_CONF ).
   GV_CONF = LCL_VIZITE_CONFIG=>GET(
               IV_NAME    = LCL_VIZITE_CONFIG=>NAME-DEST
               IV_DEFAULT = LIF_VIZITE=>DEFAULT_DESTINATION ).
@@ -816,9 +775,7 @@ FORM MAIN.
   " kurulumda olmayan isyeri: baska isyerinin sifresi kullanilmaz
   IF P_KEY IS INITIAL.
 
-    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-      IV_EN = `Workplace not in ZCHE_VIZITE_SETUP; enter it there`
-      IV_TR = `İşyeri ZCHE_VIZITE_SETUP'ta yok; önce orada girin` ).
+    LV_TEXT = `İşyeri ZCHE_VIZITE_SETUP'ta yok; önce orada girin`.
     MESSAGE LV_TEXT TYPE 'S' DISPLAY LIKE 'E'.
     RETURN.
 
@@ -933,9 +890,7 @@ FORM MAIN.
 
   IF P_TEST EQ ABAP_TRUE.
 
-    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-      IV_EN = `Test run: nothing sent`
-      IV_TR = `Test: hiçbir şey gönderilmedi` ).
+    LV_TEXT = `Test: hiçbir şey gönderilmedi`.
 
     LOOP AT GT_ITEMS ASSIGNING <LS_ITEM>
          WHERE STATUS EQ LCL_VIZITE_ONAY=>STATUS-READY.
@@ -980,10 +935,8 @@ FORM SEND_ITEMS USING IO_CLIENT TYPE REF TO LCL_VIZITE_CLIENT
 
   FIELD-SYMBOLS: <LS_ITEM> TYPE LCL_VIZITE_ONAY=>TY_ITEM.
 
-  LV_SEND = LCL_VIZITE_TEXT=>PICK( IV_EN = 'Send'
-                                   IV_TR = 'Gönder' ).
-  LV_SKIP = LCL_VIZITE_TEXT=>PICK( IV_EN = 'Skip'
-                                   IV_TR = 'Atla' ).
+  LV_SEND = 'Gönder'.
+  LV_SKIP = 'Atla'.
 
   LOOP AT GT_ITEMS ASSIGNING <LS_ITEM>
        WHERE STATUS EQ LCL_VIZITE_ONAY=>STATUS-READY.
@@ -991,9 +944,7 @@ FORM SEND_ITEMS USING IO_CLIENT TYPE REF TO LCL_VIZITE_CLIENT
     IF LV_STOP EQ ABAP_TRUE.
 
       <LS_ITEM>-STATUS = LCL_VIZITE_ONAY=>STATUS-NOT_ASK.
-      <LS_ITEM>-MESSAGE = LCL_VIZITE_TEXT=>PICK(
-                            IV_EN = 'Not sent: stopped'
-                            IV_TR = 'Gönderilmedi: durduruldu' ).
+      <LS_ITEM>-MESSAGE = 'Gönderilmedi: durduruldu'.
       CONTINUE.
 
     ENDIF.
@@ -1021,9 +972,7 @@ FORM SEND_ITEMS USING IO_CLIENT TYPE REF TO LCL_VIZITE_CLIENT
       " Iptal: bu ve kalanlarin hicbiri gitmez
       LV_STOP = ABAP_TRUE.
       <LS_ITEM>-STATUS = LCL_VIZITE_ONAY=>STATUS-NOT_ASK.
-      <LS_ITEM>-MESSAGE = LCL_VIZITE_TEXT=>PICK(
-                            IV_EN = 'Not sent: stopped'
-                            IV_TR = 'Gönderilmedi: durduruldu' ).
+      <LS_ITEM>-MESSAGE = 'Gönderilmedi: durduruldu'.
       CONTINUE.
 
     ENDIF.
@@ -1031,9 +980,7 @@ FORM SEND_ITEMS USING IO_CLIENT TYPE REF TO LCL_VIZITE_CLIENT
     IF LV_ANSWER NE '1'.
 
       <LS_ITEM>-STATUS = LCL_VIZITE_ONAY=>STATUS-SKIPPED.
-      <LS_ITEM>-MESSAGE = LCL_VIZITE_TEXT=>PICK(
-                            IV_EN = 'Skipped by you'
-                            IV_TR = 'Siz atladınız' ).
+      <LS_ITEM>-MESSAGE = 'Siz atladınız'.
       CONTINUE.
 
     ENDIF.
@@ -1116,46 +1063,45 @@ FORM SHOW.
 
   DATA: LS_LAYOUT TYPE SLIS_LAYOUT_ALV.
 
-  PERFORM ADD_FIELD USING: 'MASKED' 'TC' 'TC kimlik no'
+  PERFORM ADD_FIELD USING: 'MASKED' 'TC kimlik no'
                            CHANGING LT_FIELDCAT,
-                           'NAME' 'Name' 'Ad soyad'
+                           'NAME' 'Ad soyad'
                            CHANGING LT_FIELDCAT,
-                           'MEDULA_ID' 'Report ID' 'Rapor id'
+                           'MEDULA_ID' 'Rapor id'
                            CHANGING LT_FIELDCAT,
-                           'VAKA_TEXT' 'Case' 'Vaka'
+                           'VAKA_TEXT' 'Vaka'
                            CHANGING LT_FIELDCAT,
-                           'BEGIN' 'From' 'Başlangıç'
+                           'BEGIN' 'Başlangıç'
                            CHANGING LT_FIELDCAT,
-                           'END' 'To' 'Bitiş'
+                           'END' 'Bitiş'
                            CHANGING LT_FIELDCAT.
 
   IF R_ONAY EQ ABAP_TRUE.
 
-    PERFORM ADD_FIELD USING: 'DATE' 'Notice date' 'Bildirim tarihi'
+    PERFORM ADD_FIELD USING: 'DATE' 'Bildirim tarihi'
                              CHANGING LT_FIELDCAT,
-                             'NITELIK_TEXT' 'Worked?' 'Çalıştı mı'
+                             'NITELIK_TEXT' 'Çalıştı mı'
                              CHANGING LT_FIELDCAT.
 
   ENDIF.
 
   IF R_IPTL EQ ABAP_TRUE.
 
-    PERFORM ADD_FIELD USING 'BILDIRIM_ID' 'Notice ID' 'Bildirim id'
+    PERFORM ADD_FIELD USING 'BILDIRIM_ID' 'Bildirim id'
                       CHANGING LT_FIELDCAT.
 
   ENDIF.
 
-  PERFORM ADD_FIELD USING: 'STATUS' 'Status' 'Durum'
+  PERFORM ADD_FIELD USING: 'STATUS' 'Durum'
                            CHANGING LT_FIELDCAT,
-                           'CODE' 'SGK code' 'SGK kodu'
+                           'CODE' 'SGK kodu'
                            CHANGING LT_FIELDCAT,
-                           'MESSAGE' 'Message' 'Açıklama'
+                           'MESSAGE' 'Açıklama'
                            CHANGING LT_FIELDCAT.
 
   IF P_TEST EQ ABAP_TRUE.
 
-    PERFORM ADD_FIELD USING 'REQUEST' 'Request (masked)'
-                            'İstek (maskeli)'
+    PERFORM ADD_FIELD USING 'REQUEST' 'İstek (maskeli)'
                       CHANGING LT_FIELDCAT.
 
   ENDIF.
@@ -1187,7 +1133,6 @@ ENDFORM.
 *&      Form  ADD_FIELD
 *&---------------------------------------------------------------------*
 FORM ADD_FIELD USING IV_NAME TYPE CSEQUENCE
-                     IV_EN   TYPE CSEQUENCE
                      IV_TR   TYPE CSEQUENCE
                CHANGING CT_FIELDCAT TYPE SLIS_T_FIELDCAT_ALV.
 
@@ -1195,8 +1140,7 @@ FORM ADD_FIELD USING IV_NAME TYPE CSEQUENCE
 
   DATA: LV_TEXT TYPE STRING.
 
-  LV_TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = IV_EN
-                                   IV_TR = IV_TR ).
+  LV_TEXT = IV_TR.
 
   LS_FIELD-FIELDNAME = IV_NAME.
   LS_FIELD-TABNAME = 'GT_ITEMS'.
@@ -1325,9 +1269,7 @@ FORM CHECK_SCREEN.
   " ekrandan sifre arka plan isinin varyantina yazilmasin
   IF SY-UCOMM EQ 'SJOB' AND P_PASS IS NOT INITIAL.
 
-    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-      IV_EN = `Background jobs read the password from SM59 only`
-      IV_TR = `Arka plan işi şifreyi yalnız SM59'dan okur` ).
+    LV_TEXT = `Arka plan işi şifreyi yalnız SM59'dan okur`.
     MESSAGE LV_TEXT TYPE 'E'.
 
   ENDIF.
@@ -1341,9 +1283,7 @@ FORM CHECK_SCREEN.
 
   IF S_MED[] IS INITIAL.
 
-    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-      IV_EN = `Enter the report IDs one by one`
-      IV_TR = `Rapor id'lerini tek tek girin` ).
+    LV_TEXT = `Rapor id'lerini tek tek girin`.
     MESSAGE LV_TEXT TYPE 'E'.
 
   ENDIF.
@@ -1362,9 +1302,7 @@ FORM CHECK_SCREEN.
 
   IF R_ONAY EQ ABAP_TRUE AND P_NIT IS INITIAL.
 
-    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-      IV_EN = `Choose "did not work" or "worked"`
-      IV_TR = `"Çalışmadı" ya da "çalıştı" seçin` ).
+    LV_TEXT = `"Çalışmadı" ya da "çalıştı" seçin`.
     MESSAGE LV_TEXT TYPE 'E'.
 
   ENDIF.
@@ -1375,9 +1313,7 @@ FORM CHECK_SCREEN.
 
     IF LV_YES EQ ABAP_FALSE.
 
-      LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-        IV_EN = `Not a valid TC identity number`
-        IV_TR = `Geçerli bir TC kimlik numarası değil` ).
+      LV_TEXT = `Geçerli bir TC kimlik numarası değil`.
       MESSAGE LV_TEXT TYPE 'E'.
 
     ENDIF.
@@ -1399,53 +1335,42 @@ FORM SET_TEXTS.
 
   DATA: LT_TEXTS TYPE STANDARD TABLE OF RSSELTEXTS.
 
-  T_ACT = LCL_VIZITE_TEXT=>PICK( IV_EN = 'What to send'
-                                 IV_TR = 'Ne gönderilsin' ).
-  T_REP = LCL_VIZITE_TEXT=>PICK( IV_EN = 'Reports'
-                                 IV_TR = 'Raporlar' ).
-  T_NOT = LCL_VIZITE_TEXT=>PICK( IV_EN = 'Notice'
-                                 IV_TR = 'Bildirim' ).
-  T_RUN = LCL_VIZITE_TEXT=>PICK( IV_EN = 'Run'
-                                 IV_TR = 'Çalıştırma' ).
-  T_CON = LCL_VIZITE_TEXT=>PICK(
-            IV_EN = 'SGK connection (SM59 or typed here)'
-            IV_TR = 'SGK bağlantısı (SM59 ya da buradan)' ).
+  T_ACT = 'Ne gönderilsin'.
+  T_REP = 'Raporlar'.
+  T_NOT = 'Bildirim'.
+  T_RUN = 'Çalıştırma'.
+  T_CON = 'SGK bağlantısı (SM59 ya da buradan)'.
 
   PERFORM ADD_TEXT USING:
-    'R_ONAY' 'P' 'Notice: worked / did not work'
-             'Çalışmazlık bildirimi' CHANGING LT_TEXTS,
-    'R_PERS' 'P' 'Not my employee' 'Personelim değildir'
+    'R_ONAY' 'P' 'Çalışmazlık bildirimi' CHANGING LT_TEXTS,
+    'R_PERS' 'P' 'Personelim değildir'
              CHANGING LT_TEXTS,
-    'R_IPTL' 'P' 'Cancel a notice' 'Bildirimi iptal et'
+    'R_IPTL' 'P' 'Bildirimi iptal et'
              CHANGING LT_TEXTS,
-    'S_MED' 'S' 'Report IDs (one by one)' 'Rapor id (tek tek)'
+    'S_MED' 'S' 'Rapor id (tek tek)'
             CHANGING LT_TEXTS,
-    'P_TCKN' 'P' 'Find by TC number' 'TC ile bul'
+    'P_TCKN' 'P' 'TC ile bul'
              CHANGING LT_TEXTS,
-    'P_CUT' 'P' 'Else: clinic date before'
-            'Yoksa: poliklinik şundan önce' CHANGING LT_TEXTS,
-    'P_AFROM' 'P' 'Approved from' 'Onay tarihi başlangıç'
+    'P_CUT' 'P' 'Yoksa: poliklinik şundan önce' CHANGING LT_TEXTS,
+    'P_AFROM' 'P' 'Onay tarihi başlangıç'
               CHANGING LT_TEXTS,
-    'P_ATO' 'P' 'Approved to' 'Onay tarihi bitiş' CHANGING LT_TEXTS,
-    'P_BILD' 'P' 'Notice ID (if several)'
-             'Bildirim id (birden çoksa)' CHANGING LT_TEXTS,
-    'P_NIT' 'P' 'Worked during the rest?' 'İstirahatte çalıştı mı'
+    'P_ATO' 'P' 'Onay tarihi bitiş' CHANGING LT_TEXTS,
+    'P_BILD' 'P' 'Bildirim id (birden çoksa)' CHANGING LT_TEXTS,
+    'P_NIT' 'P' 'İstirahatte çalıştı mı'
             CHANGING LT_TEXTS,
-    'P_DATE' 'P' 'Notice date (else report end)'
-             'Bildirim tarihi (boşsa bitiş)' CHANGING LT_TEXTS,
-    'P_TEST' 'P' 'Test run, send nothing' 'Test, hiçbir şey gönderme'
+    'P_DATE' 'P' 'Bildirim tarihi (boşsa bitiş)' CHANGING LT_TEXTS,
+    'P_TEST' 'P' 'Test, hiçbir şey gönderme'
              CHANGING LT_TEXTS,
-    'P_MAX' 'P' 'At most reports per run' 'Çalıştırma başına en çok'
+    'P_MAX' 'P' 'Çalıştırma başına en çok'
             CHANGING LT_TEXTS,
-    'P_DEST' 'P' 'SM59 SGK destination' 'SM59 SGK hedefi'
+    'P_DEST' 'P' 'SM59 SGK hedefi'
              CHANGING LT_TEXTS,
-    'P_KEY' 'P' 'SM59 key destination' 'SM59 kasa hedefi'
+    'P_KEY' 'P' 'SM59 kasa hedefi'
             CHANGING LT_TEXTS,
-    'P_USER' 'P' 'User (else from key)' 'Kullanıcı (boşsa kasadan)'
+    'P_USER' 'P' 'Kullanıcı (boşsa kasadan)'
              CHANGING LT_TEXTS,
-    'P_ISY' 'P' 'Workplace code (else key)'
-            'İşyeri kodu (boşsa kasadan)' CHANGING LT_TEXTS,
-    'P_PASS' 'P' 'Password (else from key)' 'Şifre (boşsa kasadan)'
+    'P_ISY' 'P' 'İşyeri kodu (boşsa kasadan)' CHANGING LT_TEXTS,
+    'P_PASS' 'P' 'Şifre (boşsa kasadan)'
              CHANGING LT_TEXTS.
 
   CALL FUNCTION 'SELECTION_TEXTS_MODIFY'
@@ -1468,7 +1393,6 @@ ENDFORM.
 *&---------------------------------------------------------------------*
 FORM ADD_TEXT USING IV_NAME TYPE CSEQUENCE
                     IV_KIND TYPE CSEQUENCE
-                    IV_EN   TYPE CSEQUENCE
                     IV_TR   TYPE CSEQUENCE
               CHANGING CT_TEXTS TYPE STANDARD TABLE.
 
@@ -1476,8 +1400,7 @@ FORM ADD_TEXT USING IV_NAME TYPE CSEQUENCE
 
   LS_TEXT-NAME = IV_NAME.
   LS_TEXT-KIND = IV_KIND.
-  LS_TEXT-TEXT = LCL_VIZITE_TEXT=>PICK( IV_EN = IV_EN
-                                        IV_TR = IV_TR ).
+  LS_TEXT-TEXT = IV_TR.
   APPEND LS_TEXT TO CT_TEXTS.
 
 ENDFORM.
@@ -1657,7 +1580,7 @@ CLASS LTC_ONAY IMPLEMENTATION.
                 IS_ITEM   = LS_ITEM
                 IV_ACTION = LCL_VIZITE_ONAY=>ACTION-ONAY ).
 
-    IF LV_TEXT NS 'ÇALIŞMADI' AND LV_TEXT NS 'DID NOT WORK'.
+    IF LV_TEXT NS 'ÇALIŞMADI'.
 
       CL_AUNIT_ASSERT=>FAIL( MSG = 'nitelik text missing' ).
 
