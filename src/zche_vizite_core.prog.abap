@@ -43,6 +43,10 @@ INTERFACE LIF_VIZITE.
                                      VALUE `ZCHE_VIZITE_CLOSE`,
              NAMESPACE               TYPE STRING
                                      VALUE `http://service.com`,
+             SGK_HOST                TYPE STRING
+                                     VALUE `uyg.sgk.gov.tr`,
+             SGK_PATH                TYPE STRING
+               VALUE `/Ws_Vizite/services/ViziteGonder`,
              MAX_ROWS                TYPE I VALUE 100,
              TOKEN_SECONDS           TYPE I VALUE 1500.
 
@@ -57,6 +61,7 @@ INTERFACE LIF_VIZITE.
                NO_KEY    TYPE STRING VALUE `NO_KEY`,
                NO_CONN   TYPE STRING VALUE `NO_CONN`,
                NO_TRUST  TYPE STRING VALUE `NO_TRUST`,
+               BAD_HOST  TYPE STRING VALUE `BAD_HOST`,
                HTTP      TYPE STRING VALUE `HTTP_ERROR`,
                BAD_REPLY TYPE STRING VALUE `BAD_REPLY`,
                BAD_INPUT TYPE STRING VALUE `BAD_INPUT`,
@@ -198,6 +203,14 @@ CLASS LCL_VIZITE_TEXT DEFINITION FINAL.
         !IV_TR         TYPE CSEQUENCE
       RETURNING
         VALUE(RV_TEXT) TYPE STRING .
+    " bos: oturum dili, T Turkce, E Ingilizce
+    CLASS-METHODS SET_LANGU
+      IMPORTING
+        !IV_LANGU TYPE CSEQUENCE .
+
+  PRIVATE SECTION.
+
+    CLASS-DATA: GV_LANGU TYPE C LENGTH 1.
 
 ENDCLASS.
 
@@ -233,8 +246,23 @@ CLASS LCL_VIZITE_TEXT IMPLEMENTATION.
 
       WHEN 'NO_TRUST'.
 
-        LV_EN = `STRUST does not trust the SGK certificate`.
-        LV_TR = `STRUST SGK sertifikasına güvenmiyor`.
+        CONCATENATE `STRUST does not trust uyg.sgk.gov.tr: add its`
+                    ` root certificate to SSL client Anonymous`
+                    ` (STRUST), then restart ICM or wait`
+                    INTO LV_EN.
+        CONCATENATE `STRUST uyg.sgk.gov.tr'ye güvenmiyor: kök`
+                    ` sertifikasını STRUST'ta SSL istemci Anonim`
+                    ` PSE'sine ekleyin`
+                    INTO LV_TR.
+
+      WHEN 'BAD_HOST'.
+
+        CONCATENATE `&1 does not point to uyg.sgk.gov.tr (&2);`
+                    ` the password is not sent`
+                    INTO LV_EN.
+        CONCATENATE `&1 uyg.sgk.gov.tr'yi göstermiyor (&2);`
+                    ` şifre gönderilmedi`
+                    INTO LV_TR.
 
       WHEN 'HTTP'.
 
@@ -286,9 +314,25 @@ CLASS LCL_VIZITE_TEXT IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD SET_LANGU.
+
+    GV_LANGU = IV_LANGU.
+
+  ENDMETHOD.
+
   METHOD PICK.
 
-    IF SY-LANGU EQ 'T'.
+    DATA: LV_LANGU TYPE C LENGTH 1.
+
+    LV_LANGU = GV_LANGU.
+
+    IF LV_LANGU IS INITIAL.
+
+      LV_LANGU = SY-LANGU.
+
+    ENDIF.
+
+    IF LV_LANGU EQ 'T'.
 
       RV_TEXT = IV_TR.
 
@@ -710,6 +754,354 @@ CLASS LCL_VIZITE_UTIL IMPLEMENTATION.
           TEXT = LV_TEXT.
 
     ENDIF.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+*----------------------------------------------------------------------*
+* Sistem ayarlari: TVARVC (STVARV), ZCHE_VIZITE_SETUP yazar.
+* Oncelik: calistirmanin ekrani > TVARVC > yerlesik varsayilan.
+* Sifre burada hic durmaz (yalniz SM59 kasa hedefinde).
+*----------------------------------------------------------------------*
+CLASS LCL_VIZITE_CONFIG DEFINITION FINAL.
+
+  PUBLIC SECTION.
+
+    TYPES: BEGIN OF TY_ROW,
+             NAME TYPE C LENGTH 30,
+             KIND TYPE C LENGTH 1,
+             NUMB TYPE N LENGTH 4,
+             SIGN TYPE C LENGTH 1,
+             OPTI TYPE C LENGTH 2,
+             LOW  TYPE C LENGTH 255,
+             HIGH TYPE C LENGTH 255,
+           END OF TY_ROW,
+           TY_ROWS TYPE STANDARD TABLE OF TY_ROW WITH DEFAULT KEY.
+
+    TYPES: BEGIN OF TY_WORKPLACE,
+             CODE     TYPE C LENGTH 10,
+             KEY_DEST TYPE RFCDEST,
+           END OF TY_WORKPLACE,
+           TY_WORKPLACES TYPE STANDARD TABLE OF TY_WORKPLACE
+                         WITH DEFAULT KEY.
+
+    " personel alani + alt alani deseni, ornek 1000* ya da 10000001
+    TYPES: TY_AREA  TYPE C LENGTH 8,
+           TY_AREAS TYPE STANDARD TABLE OF TY_AREA WITH DEFAULT KEY.
+
+    CONSTANTS: BEGIN OF NAME,
+                 DEST     TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_DEST',
+                 ID_TABLE TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_ID_TABLE',
+                 ID_FIELD TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_ID_FIELD',
+                 AWART_1  TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_AWART_1',
+                 AWART_2  TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_AWART_2',
+                 AWART_3  TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_AWART_3',
+                 AWART_4  TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_AWART_4',
+                 END_RULE TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_END_RULE',
+                 OVERLAP  TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_OVERLAP',
+                 CLOSE    TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_CLOSE',
+                 LANGU    TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_LANGU',
+                 MAX      TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_MAX',
+                 FULL_TC  TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_FULL_TC',
+                 WP       TYPE C LENGTH 30 VALUE 'ZCHE_VIZITE_WP',
+               END OF NAME.
+
+    CONSTANTS: BEGIN OF SOURCE,
+                 SETUP   TYPE C LENGTH 10 VALUE 'SETUP',
+                 DEFAULT TYPE C LENGTH 10 VALUE 'DEFAULT',
+                 SCREEN  TYPE C LENGTH 10 VALUE 'SCREEN',
+               END OF SOURCE.
+
+    CLASS-METHODS LOAD .
+    CLASS-METHODS SET_ROWS
+      IMPORTING
+        !IT_ROWS TYPE TY_ROWS .
+    CLASS-METHODS ROWS
+      RETURNING
+        VALUE(RT_ROWS) TYPE TY_ROWS .
+    CLASS-METHODS GET
+      IMPORTING
+        !IV_NAME        TYPE CSEQUENCE
+        !IV_DEFAULT     TYPE CSEQUENCE OPTIONAL
+      RETURNING
+        VALUE(RV_VALUE) TYPE STRING .
+    CLASS-METHODS SOURCE_OF
+      IMPORTING
+        !IV_NAME         TYPE CSEQUENCE
+      RETURNING
+        VALUE(RV_SOURCE) TYPE STRING .
+    CLASS-METHODS WORKPLACES
+      RETURNING
+        VALUE(RT_WORKPLACES) TYPE TY_WORKPLACES .
+    CLASS-METHODS AREAS
+      IMPORTING
+        !IV_CODE        TYPE CSEQUENCE
+      RETURNING
+        VALUE(RT_AREAS) TYPE TY_AREAS .
+    " isyeri bossa ve tek isyeri kuruluysa o; yoksa ZCHE_VIZITE_KEY
+    CLASS-METHODS KEY_DEST
+      IMPORTING
+        !IV_CODE       TYPE CSEQUENCE OPTIONAL
+      RETURNING
+        VALUE(RV_DEST) TYPE RFCDEST .
+    CLASS-METHODS AREA_MATCH
+      IMPORTING
+        !IV_WERKS     TYPE CSEQUENCE
+        !IV_BTRTL     TYPE CSEQUENCE
+        !IT_AREAS     TYPE TY_AREAS
+      RETURNING
+        VALUE(RV_YES) TYPE ABAP_BOOL .
+    CLASS-METHODS WP_NAME
+      IMPORTING
+        !IV_CODE       TYPE CSEQUENCE
+      RETURNING
+        VALUE(RV_NAME) TYPE STRING .
+
+  PRIVATE SECTION.
+
+    CLASS-DATA: GT_ROWS TYPE TY_ROWS.
+
+    CLASS-DATA: GV_LOADED TYPE ABAP_BOOL.
+
+ENDCLASS.
+
+CLASS LCL_VIZITE_CONFIG IMPLEMENTATION.
+
+  METHOD LOAD.
+
+    DATA: LO_ERROR TYPE REF TO CX_ROOT.
+
+    IF GV_LOADED EQ ABAP_TRUE.
+
+      RETURN.
+
+    ENDIF.
+
+    GV_LOADED = ABAP_TRUE.
+    CLEAR GT_ROWS.
+
+    TRY.
+
+        SELECT NAME TYPE NUMB SIGN OPTI LOW HIGH
+          FROM TVARVC
+          INTO TABLE GT_ROWS
+          WHERE NAME LIKE 'ZCHE_VIZITE%'.
+
+      CATCH CX_SY_OPEN_SQL_DB INTO LO_ERROR.
+
+        " okunamazsa yerlesik varsayilanlar gecerli
+        CLEAR GT_ROWS.
+
+    ENDTRY.
+
+    SORT GT_ROWS BY NAME KIND NUMB.
+
+  ENDMETHOD.
+
+  METHOD SET_ROWS.
+
+    GT_ROWS = IT_ROWS.
+    SORT GT_ROWS BY NAME KIND NUMB.
+    GV_LOADED = ABAP_TRUE.
+
+  ENDMETHOD.
+
+  METHOD ROWS.
+
+    LOAD( ).
+    RT_ROWS = GT_ROWS.
+
+  ENDMETHOD.
+
+  METHOD GET.
+
+    DATA: LS_ROW TYPE TY_ROW.
+
+    DATA: LV_NAME TYPE C LENGTH 30.
+
+    LOAD( ).
+
+    LV_NAME = IV_NAME.
+    CLEAR LS_ROW.
+
+    READ TABLE GT_ROWS
+         INTO LS_ROW
+         WITH KEY NAME = LV_NAME
+                  KIND = 'P'.
+    IF SY-SUBRC EQ 0 AND LS_ROW-LOW IS NOT INITIAL.
+
+      RV_VALUE = LS_ROW-LOW.
+      CONDENSE RV_VALUE.
+
+    ELSE.
+
+      RV_VALUE = IV_DEFAULT.
+
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD SOURCE_OF.
+
+    DATA: LS_ROW TYPE TY_ROW.
+
+    DATA: LV_NAME TYPE C LENGTH 30.
+
+    LOAD( ).
+
+    LV_NAME = IV_NAME.
+    CLEAR LS_ROW.
+
+    READ TABLE GT_ROWS
+         INTO LS_ROW
+         WITH KEY NAME = LV_NAME.
+    IF SY-SUBRC EQ 0
+       AND ( LS_ROW-LOW IS NOT INITIAL OR LS_ROW-KIND EQ 'S' ).
+
+      RV_SOURCE = SOURCE-SETUP.
+
+    ELSE.
+
+      RV_SOURCE = SOURCE-DEFAULT.
+
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD WORKPLACES.
+
+    DATA: LS_ROW       TYPE TY_ROW,
+          LS_WORKPLACE TYPE TY_WORKPLACE.
+
+    LOAD( ).
+
+    LOOP AT GT_ROWS INTO LS_ROW
+         WHERE NAME EQ NAME-WP
+           AND KIND EQ 'S'.
+
+      CLEAR LS_WORKPLACE.
+
+      LS_WORKPLACE-CODE = LS_ROW-LOW.
+      CONDENSE LS_WORKPLACE-CODE NO-GAPS.
+      LS_WORKPLACE-KEY_DEST = LS_ROW-HIGH.
+
+      IF LS_WORKPLACE-CODE IS NOT INITIAL.
+
+        APPEND LS_WORKPLACE TO RT_WORKPLACES.
+
+      ENDIF.
+
+      CLEAR: LS_ROW.
+
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD WP_NAME.
+
+    DATA: LV_CODE TYPE STRING.
+
+    LV_CODE = IV_CODE.
+    CONDENSE LV_CODE NO-GAPS.
+    CONCATENATE NAME-WP '_' LV_CODE INTO RV_NAME.
+
+  ENDMETHOD.
+
+  METHOD AREAS.
+
+    DATA: LS_ROW TYPE TY_ROW.
+
+    DATA: LV_NAME TYPE C LENGTH 30,
+          LV_AREA TYPE TY_AREA.
+
+    LOAD( ).
+
+    LV_NAME = WP_NAME( IV_CODE ).
+
+    LOOP AT GT_ROWS INTO LS_ROW
+         WHERE NAME EQ LV_NAME
+           AND KIND EQ 'S'.
+
+      LV_AREA = LS_ROW-LOW.
+
+      IF LV_AREA IS NOT INITIAL.
+
+        APPEND LV_AREA TO RT_AREAS.
+
+      ENDIF.
+
+      CLEAR: LS_ROW, LV_AREA.
+
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD KEY_DEST.
+
+    DATA: LT_WORKPLACES TYPE TY_WORKPLACES.
+
+    DATA: LS_WORKPLACE TYPE TY_WORKPLACE.
+
+    DATA: LV_CODE TYPE C LENGTH 10.
+
+    LT_WORKPLACES = WORKPLACES( ).
+    LV_CODE = IV_CODE.
+    CONDENSE LV_CODE NO-GAPS.
+    CLEAR LS_WORKPLACE.
+
+    IF LV_CODE IS NOT INITIAL.
+
+      READ TABLE LT_WORKPLACES
+           INTO LS_WORKPLACE
+           WITH KEY CODE = LV_CODE.
+
+    ELSEIF LINES( LT_WORKPLACES ) EQ 1.
+
+      READ TABLE LT_WORKPLACES
+           INTO LS_WORKPLACE
+           INDEX 1.
+
+    ENDIF.
+
+    RV_DEST = LS_WORKPLACE-KEY_DEST.
+
+    IF RV_DEST IS INITIAL.
+
+      RV_DEST = LIF_VIZITE=>DEFAULT_KEY_DESTINATION.
+
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD AREA_MATCH.
+
+    DATA: LV_AREA  TYPE TY_AREA,
+          LV_VALUE TYPE C LENGTH 8.
+
+    IF IT_AREAS IS INITIAL.
+
+      " eslesme verilmemis: her personel alani gecer
+      RV_YES = ABAP_TRUE.
+      RETURN.
+
+    ENDIF.
+
+    LV_VALUE = IV_WERKS.
+    LV_VALUE+4(4) = IV_BTRTL.
+
+    LOOP AT IT_AREAS INTO LV_AREA.
+
+      IF LV_VALUE CP LV_AREA.
+
+        RV_YES = ABAP_TRUE.
+        EXIT.
+
+      ENDIF.
+
+      CLEAR: LV_AREA.
+
+    ENDLOOP.
 
   ENDMETHOD.
 
@@ -1199,6 +1591,13 @@ INTERFACE LIF_VIZITE_BACKEND.
       VALUE(RV_PREFIX) TYPE STRING
     RAISING
       LCX_VIZITE .
+  METHODS READ_HOST
+    IMPORTING
+      !IV_DESTINATION TYPE RFCDEST
+    RETURNING
+      VALUE(RV_HOST)  TYPE STRING
+    RAISING
+      LCX_VIZITE .
   " Yalniz cevap hic gelmediyse hata verir
   METHODS CALL
     IMPORTING
@@ -1282,6 +1681,39 @@ CLASS LCL_VIZITE_BACKEND IMPLEMENTATION.
           TEXT = LV_TEXT.
 
     ENDIF.
+
+  ENDMETHOD.
+
+  METHOD LIF_VIZITE_BACKEND~READ_HOST.
+
+    DATA: LV_HOST TYPE C LENGTH 100,
+          LV_TEXT TYPE STRING.
+
+    CALL FUNCTION 'RFC_READ_HTTP_DESTINATION'
+      EXPORTING
+        DESTINATION             = IV_DESTINATION
+        AUTHORITY_CHECK         = SPACE
+      IMPORTING
+        SERVER                  = LV_HOST
+      EXCEPTIONS
+        AUTHORITY_NOT_AVAILABLE = 1
+        DESTINATION_NOT_EXIST   = 2
+        INFORMATION_FAILURE     = 3
+        INTERNAL_FAILURE        = 4
+        NO_HTTP_DESTINATION     = 5
+        OTHERS                  = 6.
+    IF SY-SUBRC NE 0.
+
+      LV_TEXT = LCL_VIZITE_TEXT=>GET( IV_KEY = 'NO_DEST'
+                                      IV_1   = IV_DESTINATION ).
+      RAISE EXCEPTION TYPE LCX_VIZITE
+        EXPORTING
+          CODE = LIF_VIZITE=>CODE-NO_DEST
+          TEXT = LV_TEXT.
+
+    ENDIF.
+
+    RV_HOST = LV_HOST.
 
   ENDMETHOD.
 
@@ -1510,6 +1942,10 @@ CLASS LCL_VIZITE_CLIENT DEFINITION FINAL.
         !IV_VALUE     TYPE CSEQUENCE
       RETURNING
         VALUE(RV_YES) TYPE ABAP_BOOL .
+    " yalniz wsLogin: veri okumaz, yazmaz (kurulum testi)
+    METHODS TEST_LOGIN
+      RAISING
+        LCX_VIZITE .
     CLASS-METHODS TO_REPORTS
       IMPORTING
         !IT_ROWS          TYPE LIF_VIZITE=>TY_ROWS
@@ -1608,6 +2044,13 @@ CLASS LCL_VIZITE_CLIENT IMPLEMENTATION.
     MV_DEST = IV_DESTINATION.
     MV_KEY_DEST = IV_KEY_DESTINATION.
     MS_SCREEN = IS_SCREEN.
+
+  ENDMETHOD.
+
+  METHOD TEST_LOGIN.
+
+    CLEAR MV_TOKEN.
+    LOGIN( ).
 
   ENDMETHOD.
 
@@ -1840,6 +2283,8 @@ CLASS LCL_VIZITE_CLIENT IMPLEMENTATION.
     DATA: LS_KEY TYPE LIF_VIZITE=>TY_CREDENTIALS.
 
     DATA: LV_PREFIX TYPE STRING,
+          LV_HOST   TYPE STRING,
+          LV_DEST   TYPE STRING,
           LV_TYPE   TYPE RFCDES-RFCTYPE,
           LV_TEXT   TYPE STRING,
           LV_YES    TYPE ABAP_BOOL.
@@ -1865,6 +2310,28 @@ CLASS LCL_VIZITE_CLIENT IMPLEMENTATION.
     ENDIF.
 
     LV_TYPE = MO_BACKEND->DESTINATION_TYPE( MV_DEST ).
+
+    " sifre yalniz SGK'ya gider: hedef baska host'u gosteriyorsa dur
+    IF LV_TYPE EQ 'G'.
+
+      LV_HOST = MO_BACKEND->READ_HOST( MV_DEST ).
+      TRANSLATE LV_HOST TO LOWER CASE.
+      CONDENSE LV_HOST NO-GAPS.
+
+      IF LV_HOST NE LIF_VIZITE=>SGK_HOST.
+
+        LV_DEST = MV_DEST.
+        LV_TEXT = LCL_VIZITE_TEXT=>GET( IV_KEY = 'BAD_HOST'
+                                        IV_1   = LV_DEST
+                                        IV_2   = LV_HOST ).
+        RAISE EXCEPTION TYPE LCX_VIZITE
+          EXPORTING
+            CODE = LIF_VIZITE=>CODE-BAD_HOST
+            TEXT = LV_TEXT.
+
+      ENDIF.
+
+    ENDIF.
 
     IF LV_TYPE NE 'G'.
 
@@ -2415,7 +2882,8 @@ CLASS LTD_VIZITE_BACKEND DEFINITION FINAL FOR TESTING.
           MT_BODIES  TYPE STRING_TABLE,
           MT_DENIED  TYPE STRING_TABLE.
 
-    DATA: MV_TYPE   TYPE RFCDES-RFCTYPE VALUE 'G',
+    DATA: MV_HOST   TYPE STRING VALUE `uyg.sgk.gov.tr`,
+          MV_TYPE   TYPE RFCDES-RFCTYPE VALUE 'G',
           MV_PREFIX TYPE STRING VALUE `/11111111110/1234/gizli`,
           MV_STATUS TYPE I VALUE 200.
 
@@ -2449,6 +2917,12 @@ CLASS LTD_VIZITE_BACKEND IMPLEMENTATION.
   METHOD LIF_VIZITE_BACKEND~READ_PREFIX.
 
     RV_PREFIX = MV_PREFIX.
+
+  ENDMETHOD.
+
+  METHOD LIF_VIZITE_BACKEND~READ_HOST.
+
+    RV_HOST = MV_HOST.
 
   ENDMETHOD.
 
@@ -3192,6 +3666,7 @@ CLASS LTC_CLIENT DEFINITION FINAL FOR TESTING.
     METHODS CANCEL_BODY FOR TESTING RAISING LCX_VIZITE.
     METHODS SCREEN_PASSWORD FOR TESTING RAISING LCX_VIZITE.
     METHODS HTTP_ERROR FOR TESTING.
+    METHODS OTHER_HOST_GETS_NOTHING FOR TESTING.
     METHODS PREVIEW_HIDES FOR TESTING.
 
     METHODS REPLY
@@ -3613,6 +4088,53 @@ CLASS LTC_CLIENT IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD OTHER_HOST_GETS_NOTHING.
+
+    DATA: LO_ERROR TYPE REF TO LCX_VIZITE.
+
+    DATA: LV_CALLS TYPE I,
+          LV_XML   TYPE STRING.
+
+    " hedef baska sunucuya cevrilmis: sifre hic gonderilmez
+    MO_DOUBLE->MV_HOST = `UYG.SGK.GOV.TR.example.com`.
+
+    TRY.
+
+        MO_CUT->TEST_LOGIN( ).
+        CL_AUNIT_ASSERT=>FAIL( MSG = 'no error' ).
+
+      CATCH LCX_VIZITE INTO LO_ERROR.
+
+        CL_AUNIT_ASSERT=>ASSERT_EQUALS(
+          ACT = LO_ERROR->CODE
+          EXP = LIF_VIZITE=>CODE-BAD_HOST ).
+
+    ENDTRY.
+
+    LV_CALLS = LINES( MO_DOUBLE->MT_ACTIONS ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_CALLS
+                                    EXP = 0 ).
+
+    " buyuk harfle yazilmis dogru host kabul edilir
+    MO_DOUBLE->MV_HOST = `UYG.SGK.GOV.TR`.
+    LV_XML = LTH_VIZITE=>LOGIN_OK( ).
+    APPEND LV_XML TO MO_DOUBLE->MT_REPLIES.
+
+    TRY.
+
+        MO_CUT->TEST_LOGIN( ).
+
+      CATCH LCX_VIZITE INTO LO_ERROR.
+
+        CL_AUNIT_ASSERT=>FAIL( MSG = 'right host refused' ).
+
+    ENDTRY.
+
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = MO_CUT->MV_LOGINS
+                                    EXP = 1 ).
+
+  ENDMETHOD.
+
   METHOD PREVIEW_HIDES.
 
     DATA: LS_NOTICE TYPE LIF_VIZITE=>TY_NOTICE.
@@ -3636,6 +4158,195 @@ CLASS LTC_CLIENT IMPLEMENTATION.
     LV_CALLS = LINES( MO_DOUBLE->MT_ACTIONS ).
     CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_CALLS
                                     EXP = 0 ).
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+CLASS LTC_CONFIG DEFINITION FINAL FOR TESTING.
+  "#AU Risk_Level Harmless
+  "#AU Duration Short
+
+  PRIVATE SECTION.
+
+    METHODS SETUP_WINS_OVER_DEFAULT FOR TESTING.
+    METHODS ONE_WORKPLACE FOR TESTING.
+    METHODS TWO_WORKPLACES FOR TESTING.
+    METHODS AREA_PATTERNS FOR TESTING.
+
+    METHODS ADD
+      IMPORTING
+        !IV_NAME TYPE CSEQUENCE
+        !IV_KIND TYPE CSEQUENCE DEFAULT 'P'
+        !IV_LOW  TYPE CSEQUENCE
+        !IV_HIGH TYPE CSEQUENCE OPTIONAL
+      CHANGING
+        !CT_ROWS TYPE LCL_VIZITE_CONFIG=>TY_ROWS .
+
+ENDCLASS.
+
+CLASS LTC_CONFIG IMPLEMENTATION.
+
+  METHOD ADD.
+
+    DATA: LS_ROW TYPE LCL_VIZITE_CONFIG=>TY_ROW.
+
+    LS_ROW-NAME = IV_NAME.
+    LS_ROW-KIND = IV_KIND.
+    LS_ROW-NUMB = LINES( CT_ROWS ).
+    LS_ROW-SIGN = 'I'.
+    LS_ROW-OPTI = 'EQ'.
+    LS_ROW-LOW = IV_LOW.
+    LS_ROW-HIGH = IV_HIGH.
+    APPEND LS_ROW TO CT_ROWS.
+
+  ENDMETHOD.
+
+  METHOD SETUP_WINS_OVER_DEFAULT.
+
+    DATA: LT_ROWS TYPE LCL_VIZITE_CONFIG=>TY_ROWS.
+
+    DATA: LV_VALUE TYPE STRING.
+
+    ADD( EXPORTING IV_NAME = 'ZCHE_VIZITE_AWART_3'
+                   IV_LOW  = '0200'
+         CHANGING  CT_ROWS = LT_ROWS ).
+    ADD( EXPORTING IV_NAME = 'ZCHE_VIZITE_CLOSE'
+                   IV_LOW  = ''
+         CHANGING  CT_ROWS = LT_ROWS ).
+
+    LCL_VIZITE_CONFIG=>SET_ROWS( LT_ROWS ).
+
+    LV_VALUE = LCL_VIZITE_CONFIG=>GET(
+                 IV_NAME    = 'ZCHE_VIZITE_AWART_3'
+                 IV_DEFAULT = '9999' ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_VALUE
+                                    EXP = `0200` ).
+
+    LV_VALUE = LCL_VIZITE_CONFIG=>SOURCE_OF( 'ZCHE_VIZITE_AWART_3' ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS(
+      ACT = LV_VALUE
+      EXP = LCL_VIZITE_CONFIG=>SOURCE-SETUP ).
+
+    " bos kayit: varsayilan gecer
+    LV_VALUE = LCL_VIZITE_CONFIG=>GET(
+                 IV_NAME    = 'ZCHE_VIZITE_CLOSE'
+                 IV_DEFAULT = 'X' ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_VALUE
+                                    EXP = `X` ).
+
+    LV_VALUE = LCL_VIZITE_CONFIG=>GET(
+                 IV_NAME    = 'ZCHE_VIZITE_DEST'
+                 IV_DEFAULT = 'ZCHE_VIZITE' ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_VALUE
+                                    EXP = `ZCHE_VIZITE` ).
+
+    LV_VALUE = LCL_VIZITE_CONFIG=>SOURCE_OF( 'ZCHE_VIZITE_DEST' ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS(
+      ACT = LV_VALUE
+      EXP = LCL_VIZITE_CONFIG=>SOURCE-DEFAULT ).
+
+  ENDMETHOD.
+
+  METHOD ONE_WORKPLACE.
+
+    DATA: LT_ROWS TYPE LCL_VIZITE_CONFIG=>TY_ROWS.
+
+    DATA: LV_DEST TYPE RFCDEST.
+
+    ADD( EXPORTING IV_NAME = 'ZCHE_VIZITE_WP'
+                   IV_KIND = 'S'
+                   IV_LOW  = '1234'
+                   IV_HIGH = 'ZCHE_VIZITE_KEY_1234'
+         CHANGING  CT_ROWS = LT_ROWS ).
+
+    LCL_VIZITE_CONFIG=>SET_ROWS( LT_ROWS ).
+
+    " isyeri yazilmasa da tek isyeri secilir
+    LV_DEST = LCL_VIZITE_CONFIG=>KEY_DEST( ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_DEST
+                                    EXP = 'ZCHE_VIZITE_KEY_1234' ).
+
+    LV_DEST = LCL_VIZITE_CONFIG=>KEY_DEST( '9999' ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_DEST
+                                    EXP = 'ZCHE_VIZITE_KEY' ).
+
+  ENDMETHOD.
+
+  METHOD TWO_WORKPLACES.
+
+    DATA: LT_ROWS TYPE LCL_VIZITE_CONFIG=>TY_ROWS.
+
+    DATA: LV_DEST TYPE RFCDEST.
+
+    ADD( EXPORTING IV_NAME = 'ZCHE_VIZITE_WP'
+                   IV_KIND = 'S'
+                   IV_LOW  = '1234'
+                   IV_HIGH = 'ZCHE_VIZITE_KEY_1234'
+         CHANGING  CT_ROWS = LT_ROWS ).
+    ADD( EXPORTING IV_NAME = 'ZCHE_VIZITE_WP'
+                   IV_KIND = 'S'
+                   IV_LOW  = '5678'
+                   IV_HIGH = 'ZCHE_VIZITE_KEY_5678'
+         CHANGING  CT_ROWS = LT_ROWS ).
+
+    LCL_VIZITE_CONFIG=>SET_ROWS( LT_ROWS ).
+
+    LV_DEST = LCL_VIZITE_CONFIG=>KEY_DEST( '5678' ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_DEST
+                                    EXP = 'ZCHE_VIZITE_KEY_5678' ).
+
+    " iki isyeri varken tahmin yok
+    LV_DEST = LCL_VIZITE_CONFIG=>KEY_DEST( ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_DEST
+                                    EXP = 'ZCHE_VIZITE_KEY' ).
+
+  ENDMETHOD.
+
+  METHOD AREA_PATTERNS.
+
+    DATA: LT_ROWS  TYPE LCL_VIZITE_CONFIG=>TY_ROWS,
+          LT_AREAS TYPE LCL_VIZITE_CONFIG=>TY_AREAS.
+
+    DATA: LV_YES TYPE ABAP_BOOL.
+
+    ADD( EXPORTING IV_NAME = 'ZCHE_VIZITE_WP_1234'
+                   IV_KIND = 'S'
+                   IV_LOW  = '1000*'
+         CHANGING  CT_ROWS = LT_ROWS ).
+    ADD( EXPORTING IV_NAME = 'ZCHE_VIZITE_WP_1234'
+                   IV_KIND = 'S'
+                   IV_LOW  = '20000003'
+         CHANGING  CT_ROWS = LT_ROWS ).
+
+    LCL_VIZITE_CONFIG=>SET_ROWS( LT_ROWS ).
+    LT_AREAS = LCL_VIZITE_CONFIG=>AREAS( '1234' ).
+
+    LV_YES = LCL_VIZITE_CONFIG=>AREA_MATCH( IV_WERKS = '1000'
+                                            IV_BTRTL = '0007'
+                                            IT_AREAS = LT_AREAS ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_YES
+                                    EXP = ABAP_TRUE ).
+
+    LV_YES = LCL_VIZITE_CONFIG=>AREA_MATCH( IV_WERKS = '2000'
+                                            IV_BTRTL = '0001'
+                                            IT_AREAS = LT_AREAS ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_YES
+                                    EXP = ABAP_FALSE ).
+
+    LV_YES = LCL_VIZITE_CONFIG=>AREA_MATCH( IV_WERKS = '2000'
+                                            IV_BTRTL = '0003'
+                                            IT_AREAS = LT_AREAS ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_YES
+                                    EXP = ABAP_TRUE ).
+
+    " eslesme yoksa her alan gecer
+    CLEAR LT_AREAS.
+    LV_YES = LCL_VIZITE_CONFIG=>AREA_MATCH( IV_WERKS = '2000'
+                                            IV_BTRTL = '0001'
+                                            IT_AREAS = LT_AREAS ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_YES
+                                    EXP = ABAP_TRUE ).
 
   ENDMETHOD.
 
