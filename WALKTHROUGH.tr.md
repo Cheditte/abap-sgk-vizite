@@ -36,7 +36,7 @@ Sırayla deneyin:
 2. **e-Devlet.** Bilgiyi kimse bilmiyorsa işveren ya da yetkili işveren vekili, e-Devlet'teki SGK işveren şifre hizmetinden (e-SGK Şifre) işyerinin kullanıcı kodunu ve işyeri şifresini görüntüleyebilir.
 3. **SGK'ya başvuru.** e-Devlet'te görünmüyorsa ya da yeni şifre gerekiyorsa işyerinin bağlı olduğu SGK il müdürlüğüne veya sosyal güvenlik merkezine işveren şifresi başvurusu yapılır. İşlemi vekil yapacaksa noter onaylı vekaletname istenebilir.
 
-Aynı şirketin birden çok SGK işyeri dosyası varsa her dosyanın kendi kullanıcı kodu ve şifresi olur. Kurulum ekranında her dosya ayrı bir işyeri olarak girilir. Program işyerlerini işyeri koduna göre ayırır. Bu yüzden işyeri kodu aynı olan iki dosya (örneğin ikisi de `0`) bugünkü sürümde birlikte tanımlanamaz.
+Aynı şirketin birden çok SGK işyeri dosyası varsa her dosyanın kendi kullanıcı kodu ve şifresi olur. Kurulum ekranında her dosyayı ayrı işyeri olarak girin ve her birine kendi **işyeri adını** verin, örneğin `IST` ve `ANK`. Ad yalnız SAP içinde işyerini ayırır. SGK işyeri kodu ayrı alana girilir, bu yüzden iki dosyanın kodu da `0` olabilir.
 
 Bilgileri e-posta veya mesajla dolaştırmayın. Kurulum ekranına doğrudan, yetkili kişi girsin.
 
@@ -64,7 +64,7 @@ Web servis girişinin SMS doğrulaması isteyip istemediği gerçek bir hesapla 
 
 Her çalıştırmada aşağıdakiler olur:
 
-1. Rapor, işyerinin kasa kaydından (`ZCHE_VIZITE_KEY_<işyeri kodu>`) kullanıcı kodunu, işyeri kodunu ve şifreyi okur. Bunun için kullanıcının o kayda `S_ICF` yetkisi olmalıdır ([9. bölüm](#9-yetkileri-ayırın)).
+1. Rapor, işyerinin kasa kaydından (`ZCHE_VIZITE_KEY_<işyeri adı>`) kullanıcı kodunu, işyeri kodunu ve şifreyi okur. Rapor ekranlarında **İşyeri adı (kurulumdaki)** işyerini kurulumdaki adıyla seçer, **İşyeri kodu (boşsa kasadan)** SGK kodunu yalnız o çalıştırma için değiştirir. Bunun için kullanıcının o kayda `S_ICF` yetkisi olmalıdır ([9. bölüm](#9-yetkileri-ayırın)).
 2. SGK bağlantısının (`ZCHE_VIZITE`) adresi `uyg.sgk.gov.tr`, SSL'i açık ve portu 443 değilse şifre gönderilmez.
 3. `wsLogin` ile giriş yapılır. SGK 30 dakika geçerli bir anahtar (token) verir. Program bu anahtarı 25 dakika kullanır, sonra yeniden giriş yapar.
 4. Rapor sorguları, okundu kapatma ve bildirimler bu anahtarla gider. Anahtar süresi dolarsa (`106`) program bir kez yeniden giriş yapar. Şifre hatasında (`105`) durur.
@@ -82,7 +82,7 @@ SE38’de listedeki sırayla nesne oluşturun, ilgili kaynağı kopyalayıp yap�
 | [`ZCHE_VIZITE_HR`](src/zche_vizite_hr.prog.abap) | Yürütülebilir rapor | SGK Vizite: raporları PA2001'e yaz | SAP HR ve PA2001 devamsızlık yazımı. |
 | [`ZCHE_VIZITE_ONAY`](src/zche_vizite_onay.prog.abap) | Yürütülebilir rapor | SGK Vizite: çalışmazlık bildirimi | Bildirim, personelim değildir ve iptal. |
 
-ADT’de include için “used in multiple master programs” hatası çıkarsa include’u bir raporla birlikte etkinleştirin. SE38’de raporu seçip **Program → Yürüt → Birim testleri** ile testleri açın. A4H’de dört raporda ortak testler bir kez sayıldığında 66 test geçti. [Doğrulama](VALIDATION.tr.md)
+ADT’de include için “used in multiple master programs” hatası çıkarsa include’u bir raporla birlikte etkinleştirin. SE38’de raporu seçip **Program → Yürüt → Birim testleri** ile testleri açın. A4H’de dört raporda ortak testler bir kez sayıldığında 68 test geçti. [Doğrulama](VALIDATION.tr.md)
 
 ## 3. STRUST ile SGK sertifikasına güvenin
 
@@ -96,7 +96,7 @@ SA38’de `ZCHE_VIZITE_SETUP` çalıştırın.
 |---|---|
 | **TC numarası nerede** | `PA0770-MERNI`, `PA0002-PERID` veya başka tablo ve alan. Sistem adaylar için dolu ve geçerli TC sayılarını gösterir. |
 | **Vaka başına devamsızlık türü** | Dört vaka için HR alt türlerini seçin. F4, `T554T` üzerinden değerleri arar. |
-| **İşyeri (SGK) ve personel alanları** | Kısa işyeri kodu, Vizite kullanıcısı, gizli şifre ve personel alanı + alt alanı deseni. Örnek desen `1000*`. |
+| **İşyeri (SGK) ve personel alanları** | **İşyeri adı**: işyerine verdiğiniz kısa ad (A-Z, 0-9, `_`, en çok 10 karakter, ör. `IST`). **SGK işyeri kodu**: [1. bölümdeki](#1-sgk-giriş-bilgilerini-edinin) kod; boş bırakılırsa kayıtlı kod korunur, yeni işyerinde ad rakamsa kod olarak alınır. Ardından Vizite kullanıcısı, şifre ve personel alanı + alt alanı deseni (ör. `1000*`). |
 | **Varsayılanlar** | Yazılan raporu kapatma, devamsızlık bitişi, çakışma kuralı, bildirim sınırı (1–50), tam TC izni ve SGK bağlantı hedefi. Tam TC iznini kapalı tutun. |
 
 ![A4H kurulum alanları](docs/img/S02-kurulum.png)
@@ -116,7 +116,7 @@ A4H’de kurulum raporu, uydurma erişim bilgileriyle iki hedefi ve TVARVC ayarl
 | Tip G hedefi | Teknik ayar |
 |---|---|
 | `ZCHE_VIZITE` | `uyg.sgk.gov.tr` · `443` · SSL etkin, Anonim PSE · `/Ws_Vizite/services/ViziteGonder` |
-| `ZCHE_VIZITE_KEY_<kod>` | `vizite-key.invalid` · yol öneki `/<kullanıcı>/<işyeri kodu>/<şifre>` |
+| `ZCHE_VIZITE_KEY_<ad>` | `vizite-key.invalid` · yol öneki `/<kullanıcı>/<SGK işyeri kodu>/<şifre>` |
 
 SGK hedefini ve kasa hedefini ayrı tutun. Kasa hedefi yalnız yapılandırma okumak içindir. **Connection Test** işlemini servis hedefinde kullanın. Elle kurulumdan sonra TVARVC işyeri eşlemelerini doğrulayın.
 
@@ -134,8 +134,8 @@ SGK hedefini ve kasa hedefini ayrı tutun. Kasa hedefi yalnız yapılandırma ok
 | `ZCHE_VIZITE_CLOSE` | `X` / boş |
 | `ZCHE_VIZITE_MAX` | 1–50 |
 | `ZCHE_VIZITE_FULL_TC` | `X` tam TC seçeneğini görünür yapar. |
-| `ZCHE_VIZITE_WP` (`S`) | `LOW` işyeri kodu · `HIGH` kasa hedefi |
-| `ZCHE_VIZITE_WP_<kod>` (`S`) | `LOW` personel alanı + alt alan deseni (`WERKS` + `BTRTL`) |
+| `ZCHE_VIZITE_WP` (`S`) | `LOW` işyeri adı · `HIGH` kasa hedefi |
+| `ZCHE_VIZITE_WP_<ad>` (`S`) | `LOW` personel alanı + alt alan deseni (`WERKS` + `BTRTL`) |
 
 İşyeri satırları `S`, kalan ayarlar `P` tipindedir.
 

@@ -2,11 +2,11 @@
 
 [English](VALIDATION.md) · [Türkçe](VALIDATION.tr.md)
 
-Test scope for the Turkish UI update (`e59386c`). The five objects were inspected and the four executable reports were tested on A4H/001 (SAP_BASIS 816).
+Test scope for the workplace-name update (0.1.1). The five objects were inspected and the four executable reports were tested on A4H/001 (SAP_BASIS 816).
 
 | Check | Result |
 |---|---|
-| ABAP Unit | 66 distinct tests passed. SE38 processed 43 test methods for Setup, 40 for List, 44 for HR and 44 for Notifications. Each report includes 35 shared tests. |
+| ABAP Unit | 68 distinct tests passed. ADT ran 45 test methods for Setup, 40 for List, 44 for HR and 44 for Notifications. Each report includes 35 shared tests. |
 | A4H activation | All five objects are active. An earlier activation recorded the POSIX regex warning for syntax kept for 7.00 compatibility. |
 | Static checks | abaplint in v700 and `tools/chk700.py` reported zero findings. Source lines fit within 72 columns. |
 | SM59 | The A4H review checked actions `I`/`M` of `RFC_MODIFY_HTTP_DEST_TO_EXT` and the SSL/port outputs of `RFC_READ_HTTP_DESTINATION`. Setup saved the project’s two type G destinations and TVARVC settings using synthetic credentials. |

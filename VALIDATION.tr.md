@@ -2,11 +2,11 @@
 
 [English](VALIDATION.md) · [Türkçe](VALIDATION.tr.md)
 
-Test kapsamı, Türkçe arayüz güncellemesi (`e59386c`). A4H/001’de (SAP_BASIS 816) beş nesne incelendi ve dört yürütülebilir raporun birim testleri çalıştırıldı.
+Test kapsamı, işyeri adı güncellemesi (0.1.1). A4H/001’de (SAP_BASIS 816) beş nesne incelendi ve dört yürütülebilir raporun birim testleri çalıştırıldı.
 
 | Konu | Sonuç |
 |---|---|
-| ABAP Unit | 66 tekil test geçti. SE38, Kurulum için 43, Liste için 40, HR ve Onay için 44’er test metodu çalıştırdı. Her çalıştırma 35 ortak testi içerir. |
+| ABAP Unit | 68 tekil test geçti. ADT, Kurulum için 45, Liste için 40, HR ve Onay için 44’er test metodu çalıştırdı. Her çalıştırma 35 ortak testi içerir. |
 | A4H aktivasyonu | Beş nesne aktif. Önceki aktivasyonda 7.00 uyumu için korunan POSIX regex uyarısı kaydedildi. |
 | Statik kontroller | abaplint v700 ve `tools/chk700.py` 0 bulgu. Kaynakta 72 sütun sınırı. |
 | SM59 | A4H’de `RFC_MODIFY_HTTP_DEST_TO_EXT` için `I`/`M` eylemleri ve `RFC_READ_HTTP_DESTINATION` için SSL/port çıktıları incelendi. Kurulum raporu, uydurma bilgilerle iki G tipi hedefi ve TVARVC ayarlarını kaydetti. |

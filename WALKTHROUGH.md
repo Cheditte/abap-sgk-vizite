@@ -36,7 +36,7 @@ Try in this order:
 2. **e-Devlet.** If nobody knows, the employer or an authorised employer representative can view the workplace's user code and workplace password in SGK's employer password service on e-Devlet (e-SGK Şifre).
 3. **Apply to SGK.** If e-Devlet does not show them, or a new password is needed, apply for employer credentials at the SGK provincial office or social security centre that the workplace belongs to. A representative may need a notarised power of attorney.
 
-A company with several SGK workplace files has separate credentials for each file. Enter each file as a separate workplace on the setup screen. The program tells workplaces apart by workplace code. In this version, two files with the same workplace code (for example both `0`) cannot be set up together.
+A company with several SGK workplace files has separate credentials for each file. Enter each file as a separate workplace on the setup screen and give each one its own **workplace name** (İşyeri adı), for example `IST` and `ANK`. The name only labels the workplace inside SAP. The SGK workplace code goes into its own field, so two files can both use code `0`.
 
 Do not pass the credentials around by e-mail or chat. Let the authorised person type them into the setup screen.
 
@@ -64,7 +64,7 @@ Save the details on the setup screen in [section 4](#4-set-up-the-reports-and-de
 
 On each run:
 
-1. The report reads the user code, workplace code and password from the workplace's credential destination (`ZCHE_VIZITE_KEY_<workplace code>`). The user needs `S_ICF` authorization for that destination ([section 9](#9-assign-separate-authorizations)).
+1. The report reads the user code, workplace code and password from the workplace's credential destination (`ZCHE_VIZITE_KEY_<workplace name>`). On the report screens, **İşyeri adı (kurulumdaki)** picks the workplace by its setup name and **İşyeri kodu (boşsa kasadan)** overrides the SGK code for one run. The user needs `S_ICF` authorization for that destination ([section 9](#9-assign-separate-authorizations)).
 2. If the SGK destination (`ZCHE_VIZITE`) is not `uyg.sgk.gov.tr` with SSL on port 443, the password is not sent.
 3. `wsLogin` signs in. SGK returns a token valid for 30 minutes. The program uses it for 25 minutes, then signs in again.
 4. Report queries, read-and-close and notices use that token. If the token has expired (`106`), the program signs in once more. On a password error (`105`) it stops.
@@ -82,7 +82,7 @@ In SE38, create the objects in the order below, paste the corresponding source a
 | [`ZCHE_VIZITE_HR`](src/zche_vizite_hr.prog.abap) | Executable report | SGK Vizite: raporları PA2001'e yaz | SAP HR and PA2001 absence writes. |
 | [`ZCHE_VIZITE_ONAY`](src/zche_vizite_onay.prog.abap) | Executable report | SGK Vizite: çalışmazlık bildirimi | Notification, not my employee and cancellation. |
 
-If ADT shows “used in multiple master programs,” activate the include together with one report. In SE38, choose a report and run **Program → Execute → Unit Tests**. A4H passed 66 distinct tests across the four reports after counting shared tests once. [Validation](VALIDATION.md)
+If ADT shows “used in multiple master programs,” activate the include together with one report. In SE38, choose a report and run **Program → Execute → Unit Tests**. A4H passed 68 distinct tests across the four reports after counting shared tests once. [Validation](VALIDATION.md)
 
 ## 3. Set up certificate trust in STRUST
 
@@ -96,7 +96,7 @@ Run `ZCHE_VIZITE_SETUP` in SA38.
 |---|---|
 | **TC numarası nerede** | Where to find the Turkish national ID. Choose `PA0770-MERNI`, `PA0002-PERID` or another table and field. The report counts populated and valid IDs for available candidates. |
 | **Vaka başına devamsızlık türü** | Absence type per case. Use F4 to look up SAP HR subtypes from `T554T`. |
-| **İşyeri (SGK) ve personel alanları** | Workplace and personnel areas. Enter the short SGK code, Vizite user, masked password and a personnel area + subarea pattern such as `1000*`. |
+| **İşyeri (SGK) ve personel alanları** | Workplace and personnel areas. **İşyeri adı**: your own short name for the workplace (A-Z, 0-9, `_`, up to 10 characters, for example `IST`). **SGK işyeri kodu**: the code from [section 1](#1-get-the-sgk-credentials); left blank, the saved one is kept, and for a new workplace a numeric name is used as the code. Then the Vizite user, the password and a personnel area + subarea pattern such as `1000*`. |
 | **Varsayılanlar** | Defaults for closing written reports, absence end date, overlap handling, notifications per run (1–50), full ID visibility and the SGK destination. Keep full ID visibility off. |
 
 ![Turkish setup fields in A4H](docs/img/S02-kurulum.png)
@@ -116,7 +116,7 @@ On A4H, the setup report saved both destinations and the TVARVC settings using s
 | Type G destination | Technical settings |
 |---|---|
 | `ZCHE_VIZITE` | `uyg.sgk.gov.tr` · `443` · SSL active, Anonymous PSE · `/Ws_Vizite/services/ViziteGonder` |
-| `ZCHE_VIZITE_KEY_<code>` | `vizite-key.invalid` · path prefix `/<user>/<workplace code>/<password>` |
+| `ZCHE_VIZITE_KEY_<name>` | `vizite-key.invalid` · path prefix `/<user>/<SGK workplace code>/<password>` |
 
 Keep separate destinations for SGK and the credential record. The program only reads the credential destination. Use **Connection Test** on the service destination. Verify workplace mappings in TVARVC after manual setup.
 
@@ -134,8 +134,8 @@ Run screen (including the loaded variant) → TVARVC setup → built-in defaults
 | `ZCHE_VIZITE_CLOSE` | `X` / blank |
 | `ZCHE_VIZITE_MAX` | 1–50 |
 | `ZCHE_VIZITE_FULL_TC` | `X` exposes the full ID option. |
-| `ZCHE_VIZITE_WP` (`S`) | `LOW` workplace code · `HIGH` credential destination |
-| `ZCHE_VIZITE_WP_<code>` (`S`) | `LOW` personnel area + subarea pattern (`WERKS` + `BTRTL`) |
+| `ZCHE_VIZITE_WP` (`S`) | `LOW` workplace name · `HIGH` credential destination |
+| `ZCHE_VIZITE_WP_<name>` (`S`) | `LOW` personnel area + subarea pattern (`WERKS` + `BTRTL`) |
 
 Workplace entries use type `S`. The other settings use type `P`.
 

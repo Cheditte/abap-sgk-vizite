@@ -49,6 +49,7 @@ SELECTION-SCREEN END OF BLOCK B_AW.
 
 SELECTION-SCREEN BEGIN OF BLOCK B_WP WITH FRAME TITLE T_WP.
 PARAMETERS: P_ISY TYPE C LENGTH 10,
+            P_WPC TYPE C LENGTH 4,
             P_USER TYPE C LENGTH 11,
             P_PASS TYPE C LENGTH 40 LOWER CASE.
 SELECT-OPTIONS: S_AREA FOR GV_AREA NO INTERVALS.
@@ -104,16 +105,24 @@ CLASS LCL_VIZITE_SETUP DEFINITION FINAL.
         !IT_AREAS      TYPE LCL_VIZITE_CONFIG=>TY_AREAS
       RETURNING
         VALUE(RT_ROWS) TYPE LCL_VIZITE_CONFIG=>TY_ROWS .
-    " sifre bossa eski path prefix'tekini korur
+    " bos alanlar eski path prefix'tekini korur; SGK kodu hic yoksa
+    " isyeri adi (rakamsa) kullanilir
     CLASS-METHODS BUILD_PREFIX
       IMPORTING
         !IV_USER      TYPE CSEQUENCE
         !IV_WORKPLACE TYPE CSEQUENCE
         !IV_PASSWORD  TYPE CSEQUENCE
         !IV_OLD       TYPE CSEQUENCE
+        !IV_NAME      TYPE CSEQUENCE OPTIONAL
       EXPORTING
         !EV_PREFIX    TYPE STRING
         !EV_ERROR     TYPE STRING .
+    " isyeri adi SM59 ve TVARVC adina girer: A-Z, 0-9, _
+    CLASS-METHODS CHECK_NAME
+      IMPORTING
+        !IV_NAME       TYPE CSEQUENCE
+      RETURNING
+        VALUE(RV_TEXT) TYPE STRING .
     CLASS-METHODS KEY_DEST_NAME
       IMPORTING
         !IV_CODE       TYPE CSEQUENCE
@@ -296,7 +305,8 @@ CLASS LCL_VIZITE_SETUP IMPLEMENTATION.
 
     DATA: LV_USER     TYPE STRING,
           LV_WP       TYPE STRING,
-          LV_PASSWORD TYPE STRING.
+          LV_PASSWORD TYPE STRING,
+          LV_LEN      TYPE I.
 
     CLEAR: EV_PREFIX, EV_ERROR.
 
@@ -305,7 +315,8 @@ CLASS LCL_VIZITE_SETUP IMPLEMENTATION.
     LV_PASSWORD = IV_PASSWORD.
     CONDENSE: LV_USER NO-GAPS, LV_WP NO-GAPS.
 
-    IF LV_PASSWORD IS INITIAL OR LV_USER IS INITIAL.
+    IF LV_PASSWORD IS INITIAL OR LV_USER IS INITIAL
+       OR LV_WP IS INITIAL.
 
       " kayitli degerler; eski kasa bozuksa yenisi girilmeli
       TRY.
@@ -330,6 +341,20 @@ CLASS LCL_VIZITE_SETUP IMPLEMENTATION.
 
       ENDIF.
 
+      IF LV_WP IS INITIAL.
+
+        LV_WP = LS_OLD-WORKPLACE.
+
+      ENDIF.
+
+    ENDIF.
+
+    " yeni isyeri, kod girilmemis: ad rakamsa SGK kodu odur
+    IF LV_WP IS INITIAL.
+
+      LV_WP = IV_NAME.
+      CONDENSE LV_WP NO-GAPS.
+
     ENDIF.
 
     IF LV_USER IS INITIAL OR LV_WP IS INITIAL
@@ -340,15 +365,39 @@ CLASS LCL_VIZITE_SETUP IMPLEMENTATION.
 
     ENDIF.
 
-    IF LV_USER CA '/' OR LV_WP CA '/'.
+    IF LV_USER CA '/'.
 
-      EV_ERROR = `Kullanıcı ve işyeri kodunda / olamaz`.
+      EV_ERROR = `Kullanıcıda / olamaz`.
+      RETURN.
+
+    ENDIF.
+
+    LV_LEN = STRLEN( LV_WP ).
+
+    IF LV_WP CN '0123456789' OR LV_LEN GT 4.
+
+      EV_ERROR = `SGK işyeri kodu en çok 4 rakamdır (ör. 0)`.
       RETURN.
 
     ENDIF.
 
     CONCATENATE '/' LV_USER '/' LV_WP '/' LV_PASSWORD INTO EV_PREFIX.
     CLEAR: LV_PASSWORD, LS_OLD.
+
+  ENDMETHOD.
+
+  METHOD CHECK_NAME.
+
+    DATA: LV_NAME TYPE STRING.
+
+    LV_NAME = IV_NAME.
+    CONDENSE LV_NAME.
+
+    IF LV_NAME CN 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_'.
+
+      RV_TEXT = `İşyeri adında yalnız A-Z, 0-9 ve _ olabilir`.
+
+    ENDIF.
 
   ENDMETHOD.
 
@@ -688,6 +737,15 @@ FORM SAVE.
   " 2. isyerinin kasa hedefi; isyeri satiri yalniz basarida yazilir
   IF P_ISY IS NOT INITIAL.
 
+    LV_TEXT = LCL_VIZITE_SETUP=>CHECK_NAME( P_ISY ).
+
+    IF LV_TEXT IS NOT INITIAL.
+
+      MESSAGE LV_TEXT TYPE 'S' DISPLAY LIKE 'E'.
+      RETURN.
+
+    ENDIF.
+
     LV_KEY = LCL_VIZITE_SETUP=>KEY_DEST_NAME( P_ISY ).
 
     PERFORM READ_PREFIX USING LV_KEY CHANGING LV_OLD.
@@ -710,9 +768,10 @@ FORM SAVE.
     CALL METHOD LCL_VIZITE_SETUP=>BUILD_PREFIX
       EXPORTING
         IV_USER      = P_USER
-        IV_WORKPLACE = P_ISY
+        IV_WORKPLACE = P_WPC
         IV_PASSWORD  = P_PASS
         IV_OLD       = LV_OLD
+        IV_NAME      = P_ISY
       IMPORTING
         EV_PREFIX    = LV_PREFIX
         EV_ERROR     = LV_TEXT.
@@ -1631,7 +1690,8 @@ FORM SET_TEXTS.
             CHANGING LT_TEXTS,
     'P_AW3' 'P' 'Hastalık' CHANGING LT_TEXTS,
     'P_AW4' 'P' 'Analık' CHANGING LT_TEXTS,
-    'P_ISY' 'P' 'SGK işyeri kodu'
+    'P_WPC' 'P' 'SGK işyeri kodu' CHANGING LT_TEXTS,
+    'P_ISY' 'P' 'İşyeri adı (ör. 1234, IST)'
             CHANGING LT_TEXTS,
     'P_USER' 'P' 'Vizite kullanıcısı' CHANGING LT_TEXTS,
     'P_PASS' 'P' 'Şifre (boşsa korunur)'
@@ -1694,6 +1754,8 @@ CLASS LTC_SETUP DEFINITION FINAL FOR TESTING.
     METHODS PREFIX_KEEPS_PASSWORD FOR TESTING.
     METHODS PREFIX_RULES FOR TESTING.
     METHODS KEY_NAMES FOR TESTING.
+    METHODS PREFIX_SGK_CODE FOR TESTING.
+    METHODS NAME_RULES FOR TESTING.
     METHODS REJECTS_BAD_SETTINGS FOR TESTING.
 
     METHODS SETTINGS
@@ -1942,6 +2004,125 @@ CLASS LTC_SETUP IMPLEMENTATION.
     LV_DEST = LCL_VIZITE_SETUP=>KEY_DEST_NAME( '' ).
     CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_DEST
                                     EXP = 'ZCHE_VIZITE_KEY' ).
+
+  ENDMETHOD.
+
+  METHOD PREFIX_SGK_CODE.
+
+    DATA: LV_PREFIX TYPE STRING,
+          LV_ERROR  TYPE STRING.
+
+    " kod bos: kasadaki kod korunur, ad farkli olabilir
+    CALL METHOD LCL_VIZITE_SETUP=>BUILD_PREFIX
+      EXPORTING
+        IV_USER      = '22222222220'
+        IV_WORKPLACE = ''
+        IV_PASSWORD  = 'yeni'
+        IV_OLD       = '/11111111110/0/es/ki'
+        IV_NAME      = 'IST'
+      IMPORTING
+        EV_PREFIX    = LV_PREFIX
+        EV_ERROR     = LV_ERROR.
+
+    CL_AUNIT_ASSERT=>ASSERT_INITIAL( LV_ERROR ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_PREFIX
+                                    EXP = `/22222222220/0/yeni` ).
+
+    " iki dosya ayni kod 0: ad ayri, kod 0 gider
+    CALL METHOD LCL_VIZITE_SETUP=>BUILD_PREFIX
+      EXPORTING
+        IV_USER      = '11111111110'
+        IV_WORKPLACE = '0'
+        IV_PASSWORD  = 'x'
+        IV_OLD       = ''
+        IV_NAME      = 'ANK'
+      IMPORTING
+        EV_PREFIX    = LV_PREFIX
+        EV_ERROR     = LV_ERROR.
+
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_PREFIX
+                                    EXP = `/11111111110/0/x` ).
+
+    " yeni isyeri, kod yok: rakam olan ad kod olur (eski davranis)
+    CALL METHOD LCL_VIZITE_SETUP=>BUILD_PREFIX
+      EXPORTING
+        IV_USER      = '11111111110'
+        IV_WORKPLACE = ''
+        IV_PASSWORD  = 'x'
+        IV_OLD       = ''
+        IV_NAME      = '1234'
+      IMPORTING
+        EV_PREFIX    = LV_PREFIX
+        EV_ERROR     = LV_ERROR.
+
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_PREFIX
+                                    EXP = `/11111111110/1234/x` ).
+
+    " kod yok, ad rakam degil: hata
+    CALL METHOD LCL_VIZITE_SETUP=>BUILD_PREFIX
+      EXPORTING
+        IV_USER      = '11111111110'
+        IV_WORKPLACE = ''
+        IV_PASSWORD  = 'x'
+        IV_OLD       = ''
+        IV_NAME      = 'IST'
+      IMPORTING
+        EV_PREFIX    = LV_PREFIX
+        EV_ERROR     = LV_ERROR.
+
+    CL_AUNIT_ASSERT=>ASSERT_INITIAL( LV_PREFIX ).
+    IF LV_ERROR IS INITIAL.
+
+      CL_AUNIT_ASSERT=>FAIL( MSG = 'lv_error expected' ).
+
+    ENDIF.
+
+    " SGK kodu en cok 4 rakam
+    CALL METHOD LCL_VIZITE_SETUP=>BUILD_PREFIX
+      EXPORTING
+        IV_USER      = '11111111110'
+        IV_WORKPLACE = '12345'
+        IV_PASSWORD  = 'x'
+        IV_OLD       = ''
+      IMPORTING
+        EV_PREFIX    = LV_PREFIX
+        EV_ERROR     = LV_ERROR.
+
+    CL_AUNIT_ASSERT=>ASSERT_INITIAL( LV_PREFIX ).
+    IF LV_ERROR IS INITIAL.
+
+      CL_AUNIT_ASSERT=>FAIL( MSG = 'lv_error expected' ).
+
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD NAME_RULES.
+
+    DATA: LV_TEXT TYPE STRING,
+          LV_DEST TYPE RFCDEST.
+
+    LV_TEXT = LCL_VIZITE_SETUP=>CHECK_NAME( 'IST_1' ).
+    CL_AUNIT_ASSERT=>ASSERT_INITIAL( LV_TEXT ).
+
+    LV_TEXT = LCL_VIZITE_SETUP=>CHECK_NAME( 'A-B' ).
+    IF LV_TEXT IS INITIAL.
+
+      CL_AUNIT_ASSERT=>FAIL( MSG = 'lv_text expected' ).
+
+    ENDIF.
+
+    LV_TEXT = LCL_VIZITE_SETUP=>CHECK_NAME( 'A B' ).
+    IF LV_TEXT IS INITIAL.
+
+      CL_AUNIT_ASSERT=>FAIL( MSG = 'lv_text expected' ).
+
+    ENDIF.
+
+    " ayni SGK kodlu iki dosya ayri kasa hedefi alir
+    LV_DEST = LCL_VIZITE_SETUP=>KEY_DEST_NAME( 'ANK' ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_DEST
+                                    EXP = 'ZCHE_VIZITE_KEY_ANK' ).
 
   ENDMETHOD.
 

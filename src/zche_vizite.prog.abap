@@ -47,6 +47,7 @@ PARAMETERS: P_DEST TYPE RFCDEST OBLIGATORY,
             P_KEY TYPE RFCDEST OBLIGATORY,
             P_USER TYPE C LENGTH 11,
             P_ISY TYPE C LENGTH 10,
+            P_WPC TYPE C LENGTH 4,
             P_PASS TYPE C LENGTH 40 LOWER CASE.
 SELECTION-SCREEN END OF BLOCK B_CON.
 
@@ -302,7 +303,7 @@ FORM MAIN.
   FIELD-SYMBOLS: <LS_LINE> TYPE LCL_VIZITE_LIST=>TY_LINE.
 
   LS_SCREEN-USER = P_USER.
-  LS_SCREEN-WORKPLACE = P_ISY.
+  LS_SCREEN-WORKPLACE = P_WPC.
   " arka planda ekran sifresi kullanilmaz, yalniz SM59
   IF SY-BATCH EQ ABAP_FALSE.
 
@@ -312,8 +313,8 @@ FORM MAIN.
 
   CONDENSE: LS_SCREEN-USER, LS_SCREEN-WORKPLACE.
 
-  " isyeri yazildiysa ve kasa hedefi elle degismediyse kurulumdaki
-  " isyerinin kasa hedefi
+  " isyeri adi yazildiysa ve kasa hedefi elle degismediyse
+  " kurulumdaki isyerinin kasa hedefi
   IF P_ISY IS NOT INITIAL AND P_KEY EQ GV_KEY_INI.
 
     P_KEY = LCL_VIZITE_CONFIG=>KEY_DEST( P_ISY ).
@@ -825,7 +826,8 @@ FORM SET_TEXTS.
             CHANGING LT_TEXTS,
     'P_USER' 'P' 'Kullanıcı (boşsa kasadan)'
              CHANGING LT_TEXTS,
-    'P_ISY' 'P' 'İşyeri kodu (boşsa kasadan)' CHANGING LT_TEXTS,
+    'P_ISY' 'P' 'İşyeri adı (kurulumdaki)' CHANGING LT_TEXTS,
+    'P_WPC' 'P' 'İşyeri kodu (boşsa kasadan)' CHANGING LT_TEXTS,
     'P_PASS' 'P' 'Şifre (boşsa kasadan)'
              CHANGING LT_TEXTS.
 

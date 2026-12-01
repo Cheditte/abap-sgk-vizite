@@ -25,7 +25,7 @@ SAP’den SGK Vizite’ye bağlanıp iş göremezlik raporlarını listeleyebili
 
 ![A4H’de Türkçe kurulum alanları ve devamsızlık ayarları](docs/img/S02-kurulum.png)
 
-A4H/001’de beş nesne etkinleştirildi ve 66 tekil ABAP Unit testi geçti. Kaynak SAP_BASIS 7.00 sözdizimini hedefler ve 72 sütun sınırına uyar. Çalıştırma SAP_BASIS 816’da doğrulandı. SAP HR yazımı için HR içeren bir sistem gerekir.
+A4H/001’de beş nesne etkinleştirildi ve 68 tekil ABAP Unit testi geçti. Kaynak SAP_BASIS 7.00 sözdizimini hedefler ve 72 sütun sınırına uyar. Çalıştırma SAP_BASIS 816’da doğrulandı. SAP HR yazımı için HR içeren bir sistem gerekir.
 
 [Tasarım](DESIGN.md) · [Sürüm notları](CHANGELOG.md) · [MIT](LICENSE)
 

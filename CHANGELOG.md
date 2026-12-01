@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 - 2026-12-02
+
+- Setup separates the **workplace name** (SAP-side label, used in SM59 and TVARVC names) from the **SGK workplace code**. Two SGK workplace files with the same code (for example `0`) no longer share one credential destination. Existing setups keep working: a numeric name is still used as the code.
+- Reports: **İşyeri adı (kurulumdaki)** picks the workplace, **İşyeri kodu (boşsa kasadan)** overrides the SGK code.
+- Walkthrough explains where the SGK credentials come from.
+
 ## 0.1.0 - 2026-12-02
 
 Initial release.
