@@ -13,8 +13,8 @@ Test kapsamı, Türkçe arayüz güncellemesi (`e59386c`). A4H/001’de (SAP_BAS
 | A4H’de SAP HR | `T554S` bulunamadı. `PA2001` yazımı ve `PA0770`/`T554T`/`PA0001` alanları bir HR sisteminde doğrulanmayı bekliyor. |
 | Uydurma bilgilerle SGK girişi | HTTPS isteği SGK’ya ulaştı. SGK 105 (geçersiz giriş) döndürdü. Rapor Türkçe hata gösterdi ve tekrar denemediğini bildirdi. |
 | Gerçek Vizite hesabı | Canlı giriş, listeleme, kapatma, bildirim ve iptal denenmedi. |
-| SGK yanıt biçimi | Dizi öğe adı, tarih biçimi ve saat dilimi canlı veriyle doğrulanmadı. Ayrıştırıcı birden çok biçimi destekler. |
-| `onaylIptal` | Kaynaklarda `bildirimId` gereksinimi farklı anlatılıyor. İstek iki kimliği de taşır, canlı sonuç doğrulanmadı. |
+| SGK yanıt biçimi | İstek ve yanıt yapısı SGK WSDL’ine (`ViziteGonder.wsdl`) uyar, boş (nil) dizi öğeleri dahil. Tarih biçimi ve saat dilimi canlı veriyle doğrulanmadı. Ayrıştırıcı birden çok biçimi destekler. |
+| `onaylIptal` | SGK kılavuzu yalnız `medulaRaporId` der, WSDL `bildirimId` alanını da tanımlar. İstek ikisini de gönderir, canlı sonuç doğrulanmadı. |
 | SAP_BASIS 7.00 çalışma zamanı | Sözdizimi statik olarak denetlendi. Gerçek 7.00 sisteminde çalıştırma yapılmadı. |
 
 İki bağımsız kod incelemesinde kapanan bulguların kayıtları `b82e1e4`, `738e5cc` ve `f69d7a9`.
@@ -32,6 +32,6 @@ Test kapsamı, Türkçe arayüz güncellemesi (`e59386c`). A4H/001’de (SAP_BAS
 | [S06 Liste](docs/img/S06-liste.png) · [HR](docs/img/S06-hr.png) · [Onay](docs/img/S06-onay.png) | Üç seçim ekranı. HR ve Onay’da test seçili. Bildirim durumu boş başlayıp iki seçenek sunuyor. |
 | [S07](docs/img/S07-abap-unit.png) | Dört ABAP Unit çalıştırmasının SE38 durum satırları bir arada. |
 
-Program alanları ve sonuç metinleri Türkçedir. Standart SAP GUI denetimleri ve nesne özelliklerindeki bazı program başlıkları İngilizce görünür.
+Program alanları ve sonuç metinleri Türkçedir. Standart SAP GUI denetimleri oturum dilini izler. Bu A4H görüntülerindeki program başlıkları ilk kurulumdan kalan İngilizce başlıklardır; repodaki başlıklar Türkçedir.
 
 [Kurulum rehberine dön](WALKTHROUGH.tr.md)

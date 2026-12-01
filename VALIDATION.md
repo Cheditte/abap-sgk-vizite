@@ -13,8 +13,8 @@ Test scope for the Turkish UI update (`e59386c`). The five objects were inspecte
 | SAP HR in A4H | `T554S` was absent. `PA2001` writes and the `PA0770`/`T554T`/`PA0001` fields still need verification in an HR system. |
 | SGK logon with synthetic credentials | The HTTPS call reached SGK and returned 105 (invalid credentials). The report displayed the error in Turkish and reported that it did not retry. |
 | Live Vizite account | Live login, listing, read-and-close, notification and cancellation are untested. |
-| SGK response format | Array item names, date formats and time zones still need live verification. The parser accepts several forms. |
-| `onaylIptal` | References differ on the `bildirimId` requirement. The request includes both identifiers. The live result is unverified. |
+| SGK response format | Request and response shapes match SGK's WSDL (`ViziteGonder.wsdl`), including nillable array items. Date formats and time zones still need live verification. The parser accepts several forms. |
+| `onaylIptal` | The SGK guide names only `medulaRaporId`; the WSDL also defines `bildirimId`. The request sends both. The live result is unverified. |
 | SAP_BASIS 7.00 runtime | Static checks target 7.00 syntax. The reports were run on SAP_BASIS 816. |
 
 The two independent reviews tracked closed findings in `b82e1e4`, `738e5cc` and `f69d7a9`.
@@ -32,6 +32,6 @@ The two independent reviews tracked closed findings in `b82e1e4`, `738e5cc` and 
 | [S06 Liste](docs/img/S06-liste.png) · [HR](docs/img/S06-hr.png) · [Onay](docs/img/S06-onay.png) | Three selection screens. Test mode is selected for HR and notifications. The work-status dropdown starts blank and offers two options. |
 | [S07](docs/img/S07-abap-unit.png) | SE38 status messages from the four ABAP Unit runs, combined from the relevant crops. |
 
-Application fields and result text are in Turkish. Standard SAP GUI controls and several titles from the program attributes still appear in English.
+Application fields and result text are in Turkish. Standard SAP GUI controls follow the logon language. The program titles in these A4H screenshots are still the English ones from the first install; the repository titles are Turkish.
 
 [Back to the walkthrough](WALKTHROUGH.md)

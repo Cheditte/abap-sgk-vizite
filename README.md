@@ -6,7 +6,7 @@
 
 Connect SAP to SGK Vizite to list incapacity reports, prepare absences in SAP HR, and manage employer notifications. SGK Vizite is the Turkish Social Security Institution’s service for 4/A incapacity reports and employer notifications.
 
-**A live SGK employer account has yet to be tested.**
+**Not tested with a live SGK employer account.** No SGK test account was available; the requests follow SGK's published WSDL.
 
 Copy the `ZCHE_VIZITE_CORE` include into SE38, followed by `ZCHE_VIZITE_SETUP` and the reports you need. Activate each object. The project requires no custom Data Dictionary objects. The application text is Turkish. The English guide explains the Turkish screen labels.
 

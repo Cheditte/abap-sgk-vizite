@@ -10,19 +10,19 @@ SAP, SM59 üzerinden Vizite’ye SOAP istekleri gönderir. Dönen raporları lis
 
 ## 1. Vizite bilgilerini hazırlayın
 
-Vizite kullanıcı adı, kısa işyeri kodu ve işyeri şifresini yetkili hesap yöneticisinden alın. Bu alana işyeri sicil numarası yerine kısa kod girilir. Yetkili hesabınızla [SGK Vizite giriş ekranında](https://uyg.sgk.gov.tr/vizite/welcome.do) oturum açmayı deneyin. e-Bildirge bilgilerinin Vizite web servisinde kullanılabildiği doğrulanmadı. Bu proje için doğrulanmış bir SGK test ortamı bulunmuyor.
+Vizite kullanıcı adı, kısa işyeri kodu ve işyeri şifresini yetkili hesap yöneticisinden alın. Bu alana işyeri sicil numarası yerine kısa kod girilir. Yetkili hesabınızla [SGK Vizite giriş ekranında](https://uyg.sgk.gov.tr/vizite/welcome.do) oturum açmayı deneyin. e-Bildirge bilgilerinin Vizite web servisinde kullanılabildiği doğrulanmadı. Herkese açık bir Vizite test ortamı bilinmiyor.
 
 ## 2. Yalnız gereken programları kurun
 
 SE38’de listedeki sırayla nesne oluşturun, ilgili kaynağı kopyalayıp yapıştırın ve etkinleştirin. Paket ve taşıma isteğini sisteminizin geliştirme sürecine göre seçin.
 
-| Nesne | Tür | Kullanım |
-|---|---|---|
-| [`ZCHE_VIZITE_CORE`](src/zche_vizite_core.prog.abap) | Include program | Her zaman. SOAP, oturum, ayarlar ve maskeleme. |
-| [`ZCHE_VIZITE_SETUP`](src/zche_vizite_setup.prog.abap) | Yürütülebilir rapor | Her zaman. Ayarlar, SM59 ve giriş testi. |
-| [`ZCHE_VIZITE`](src/zche_vizite.prog.abap) | Rapor | Listeleme ve isteğe bağlı okundu kapatma. |
-| [`ZCHE_VIZITE_HR`](src/zche_vizite_hr.prog.abap) | Rapor | SAP HR ve PA2001 devamsızlık yazımı. |
-| [`ZCHE_VIZITE_ONAY`](src/zche_vizite_onay.prog.abap) | Rapor | Bildirim, personelim değildir ve iptal. |
+| Nesne | Tür | Başlık | Kullanım |
+|---|---|---|---|
+| [`ZCHE_VIZITE_CORE`](src/zche_vizite_core.prog.abap) | Include program | SGK Vizite: ortak çekirdek | Her zaman. SOAP, oturum, ayarlar ve maskeleme. |
+| [`ZCHE_VIZITE_SETUP`](src/zche_vizite_setup.prog.abap) | Yürütülebilir rapor | SGK Vizite: kurulum ve ayarlar | Her zaman. Ayarlar, SM59 ve giriş testi. |
+| [`ZCHE_VIZITE`](src/zche_vizite.prog.abap) | Yürütülebilir rapor | SGK Vizite: rapor listesi | Listeleme ve isteğe bağlı okundu kapatma. |
+| [`ZCHE_VIZITE_HR`](src/zche_vizite_hr.prog.abap) | Yürütülebilir rapor | SGK Vizite: raporları PA2001'e yaz | SAP HR ve PA2001 devamsızlık yazımı. |
+| [`ZCHE_VIZITE_ONAY`](src/zche_vizite_onay.prog.abap) | Yürütülebilir rapor | SGK Vizite: çalışmazlık bildirimi | Bildirim, personelim değildir ve iptal. |
 
 ADT’de include için “used in multiple master programs” hatası çıkarsa include’u bir raporla birlikte etkinleştirin. SE38’de raporu seçip **Program → Yürüt → Birim testleri** ile testleri açın. A4H’de dört raporda ortak testler bir kez sayıldığında 66 test geçti. [Doğrulama](VALIDATION.tr.md)
 
@@ -37,13 +37,13 @@ SA38’de `ZCHE_VIZITE_SETUP` çalıştırın.
 | Blok | Ne girilir |
 |---|---|
 | **TC numarası nerede** | `PA0770-MERNI`, `PA0002-PERID` veya başka tablo ve alan. Sistem adaylar için dolu ve geçerli TC sayılarını gösterir. |
-| **Vaka başına devamsızlık türü** | Dört vaka için HR alt türlerini seçin. F4, `T554T` üzerinden değerleri arar. A4H’de `T554T ?` görüldü. |
+| **Vaka başına devamsızlık türü** | Dört vaka için HR alt türlerini seçin. F4, `T554T` üzerinden değerleri arar. |
 | **İşyeri (SGK) ve personel alanları** | Kısa işyeri kodu, Vizite kullanıcısı, gizli şifre ve personel alanı + alt alanı deseni. Örnek desen `1000*`. |
 | **Varsayılanlar** | Yazılan raporu kapatma, devamsızlık bitişi, çakışma kuralı, bildirim sınırı (1–50), tam TC izni ve SGK bağlantı hedefi. Tam TC iznini kapalı tutun. |
 
 ![A4H kurulum alanları](docs/img/S02-kurulum.png)
 
-Alan içeriği bulunan HR sistemlerinde F4 listesinden seçim yapılır. A4H’de aşağıdaki durum çubuğu mesajı görüldü. [F4 ekranı](docs/img/S02-f4.png)
+HR kurulu sistemde F4 tanımlı devamsızlık türlerini listeler. A4H’de HR olmadığından F4 yalnız `T554T` tablosunun bulunmadığını bildirir. [A4H’de F4](docs/img/S02-f4.png)
 
 1. **Ayarları, denetimleri göster** ile etkin değerleri, kaynaklarını, işyerlerini ve denetimleri okuyun. Şifre korunur ve kullanıcı kodu maskelenir.
 2. **Kaydet (TVARVC ve SM59)** ile ayarları kaydedin. Eksik SGK hedefi oluşturulur. Doğru SGK hedefi zaten varsa ayarları korunur. İşyeri kaydı kendi kasa hedefi başarıyla kaydedildiğinde yazılır. TVARVC için STVARV değiştirme, hedef oluşturmak için `S_RFC_ADM` yetkisi gerekir.

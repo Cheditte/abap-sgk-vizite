@@ -6,7 +6,7 @@
 
 SAP’den SGK Vizite’ye bağlanıp iş göremezlik raporlarını listeleyebilir, SAP HR’de devamsızlık kaydı hazırlayabilir ve işveren bildirimlerini yönetebilirsiniz. SGK Vizite, Sosyal Güvenlik Kurumunun 4/A kapsamındaki istirahat raporları ve işveren bildirimleri için sunduğu hizmettir.
 
-**Gerçek SGK hesabıyla henüz denenmedi.**
+**Gerçek bir SGK işveren hesabıyla denenmedi.** SGK test hesabı bulunamadı; istekler SGK'nın yayımladığı WSDL'e uyar.
 
 Önce `ZCHE_VIZITE_CORE` include’unu, sonra `ZCHE_VIZITE_SETUP` raporunu SE38’e kopyalayıp etkinleştirin. Ardından işinize uygun raporları ekleyin. Özel Veri Sözlüğü nesnesi gerekmez. Program metinleri Türkçedir. Rehber iki dilde sunulur.
 

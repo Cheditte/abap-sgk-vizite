@@ -10,19 +10,19 @@ SAP calls Vizite over SOAP/HTTPS through the SM59 destination. You can list retu
 
 ## 1. Prepare the Vizite account
 
-Obtain the Vizite username, short workplace code and workplace password from your authorized account administrator. The field expects the short code. Check your authorized account on the [SGK Vizite sign-in page](https://uyg.sgk.gov.tr/vizite/welcome.do). This project has not verified whether the e-Bildirge credentials work for the Vizite web service. A Vizite sandbox has yet to be identified.
+Obtain the Vizite username, short workplace code and workplace password from your authorized account administrator. The field expects the short code. Check your authorized account on the [SGK Vizite sign-in page](https://uyg.sgk.gov.tr/vizite/welcome.do). This project has not verified whether the e-Bildirge credentials work for the Vizite web service. No public Vizite test environment is known.
 
 ## 2. Install the programs you need
 
 In SE38, create the objects in the order below, paste the corresponding source and activate each object. Choose the package and transport according to your development process.
 
-| Object | Type | When to install |
-|---|---|---|
-| [`ZCHE_VIZITE_CORE`](src/zche_vizite_core.prog.abap) | Include program | Always. SOAP, sign-in, settings and masking. |
-| [`ZCHE_VIZITE_SETUP`](src/zche_vizite_setup.prog.abap) | Executable report | Always. Settings, SM59 and logon test. |
-| [`ZCHE_VIZITE`](src/zche_vizite.prog.abap) | Report | Listing and optional read-and-close. |
-| [`ZCHE_VIZITE_HR`](src/zche_vizite_hr.prog.abap) | Report | SAP HR and PA2001 absence writes. |
-| [`ZCHE_VIZITE_ONAY`](src/zche_vizite_onay.prog.abap) | Report | Notification, not my employee and cancellation. |
+| Object | Type | Title | When to install |
+|---|---|---|---|
+| [`ZCHE_VIZITE_CORE`](src/zche_vizite_core.prog.abap) | Include program | SGK Vizite: ortak çekirdek | Always. SOAP, sign-in, settings and masking. |
+| [`ZCHE_VIZITE_SETUP`](src/zche_vizite_setup.prog.abap) | Executable report | SGK Vizite: kurulum ve ayarlar | Always. Settings, SM59 and logon test. |
+| [`ZCHE_VIZITE`](src/zche_vizite.prog.abap) | Executable report | SGK Vizite: rapor listesi | Listing and optional read-and-close. |
+| [`ZCHE_VIZITE_HR`](src/zche_vizite_hr.prog.abap) | Executable report | SGK Vizite: raporları PA2001'e yaz | SAP HR and PA2001 absence writes. |
+| [`ZCHE_VIZITE_ONAY`](src/zche_vizite_onay.prog.abap) | Executable report | SGK Vizite: çalışmazlık bildirimi | Notification, not my employee and cancellation. |
 
 If ADT shows “used in multiple master programs,” activate the include together with one report. In SE38, choose a report and run **Program → Execute → Unit Tests**. A4H passed 66 distinct tests across the four reports after counting shared tests once. [Validation](VALIDATION.md)
 
@@ -37,13 +37,13 @@ Run `ZCHE_VIZITE_SETUP` in SA38.
 | Turkish screen block | What to enter |
 |---|---|
 | **TC numarası nerede** | Where to find the Turkish national ID. Choose `PA0770-MERNI`, `PA0002-PERID` or another table and field. The report counts populated and valid IDs for available candidates. |
-| **Vaka başına devamsızlık türü** | Absence type per case. Use F4 to look up SAP HR subtypes from `T554T`. On A4H this displayed `T554T ?`. |
+| **Vaka başına devamsızlık türü** | Absence type per case. Use F4 to look up SAP HR subtypes from `T554T`. |
 | **İşyeri (SGK) ve personel alanları** | Workplace and personnel areas. Enter the short SGK code, Vizite user, masked password and a personnel area + subarea pattern such as `1000*`. |
 | **Varsayılanlar** | Defaults for closing written reports, absence end date, overlap handling, notifications per run (1–50), full ID visibility and the SGK destination. Keep full ID visibility off. |
 
 ![Turkish setup fields in A4H](docs/img/S02-kurulum.png)
 
-On an HR system with configured absence types, select one from F4. On A4H the status bar showed the following message. [F4 evidence](docs/img/S02-f4.png)
+On an HR system, F4 lists the configured absence types. A4H has no HR, so F4 there only reports that `T554T` is missing. [F4 on A4H](docs/img/S02-f4.png)
 
 1. **Ayarları, denetimleri göster** (show settings and checks) displays the effective values, their sources, workplace mappings and diagnostics. It masks the user code and reports whether a password exists.
 2. **Kaydet (TVARVC ve SM59)** (save TVARVC and SM59) creates the missing SGK destination and keeps an existing correctly addressed one. The workplace mapping is saved after its credential destination succeeds. Saving requires STVARV change authorization for TVARVC and `S_RFC_ADM` for the destinations.
