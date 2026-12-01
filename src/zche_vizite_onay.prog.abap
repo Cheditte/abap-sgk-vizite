@@ -1043,6 +1043,11 @@ FORM SEND_ITEMS USING IO_CLIENT TYPE REF TO LCL_VIZITE_CLIENT
           LV_PART = LCL_VIZITE_TEXT=>GET( 'UNSURE' ).
           CONCATENATE LV_TEXT LV_PART INTO LV_TEXT SEPARATED BY SPACE.
 
+        ELSEIF LO_ERROR->CODE EQ LIF_VIZITE=>CODE-LOGIN.
+
+          " giris reddedildi: hicbir sey gitmedi, kalanlar sorulmaz
+          LV_STOP = ABAP_TRUE.
+
         ENDIF.
 
         <LS_ITEM>-MESSAGE = LV_TEXT.
