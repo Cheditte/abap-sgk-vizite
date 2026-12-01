@@ -15,8 +15,10 @@
 *& PA0002-PERID ya da baska bir PA tablosu ve alani.
 *& Donem: ayakta ve yatarak baslangiclarinin en erkeni, bitislerinin
 *& en gec olani. Ayni personelde cakisan 2001 kaydi varsa yazilmaz.
-*& Test calistirmasi varsayilandir: kayit dogrulanir, geri alinir,
-*& SGK'da hicbir rapor kapatilmaz.
+*& Test calistirmasi varsayilandir: yalniz eslestirme ve onizleme,
+*& hicbir sey yazilmaz, SGK'da hicbir rapor kapatilmaz. Istenirse
+*& "HR'de dene" kaydi HR_INFOTYPE_OPERATION ile dener ve geri alir;
+*& musteri BAdI'si COMMIT yapiyorsa bu secenegi kullanmayin.
 *&---------------------------------------------------------------------*
 REPORT ZCHE_VIZITE_HR LINE-SIZE 255.
 
@@ -40,6 +42,7 @@ SELECTION-SCREEN END OF BLOCK B_MAP.
 
 SELECTION-SCREEN BEGIN OF BLOCK B_RUN WITH FRAME TITLE T_RUN.
 PARAMETERS: P_TEST AS CHECKBOX DEFAULT 'X',
+            P_SIM AS CHECKBOX,
             P_CLOSE AS CHECKBOX DEFAULT 'X'.
 SELECTION-SCREEN END OF BLOCK B_RUN.
 
@@ -461,6 +464,8 @@ ENDCLASS.
 
 DATA: GT_ITEMS TYPE LCL_VIZITE_HR=>TY_ITEMS.
 
+DATA: GV_CHECK TYPE STRING.
+
 INITIALIZATION.
 
   PERFORM SET_TEXTS.
@@ -488,9 +493,22 @@ AT SELECTION-SCREEN.
 
   ENDIF.
 
-  " tablo ve alan adi dinamik SELECT'e girer: yalniz ad karakterleri
-  IF P_IDTAB CN 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/ '
-     OR P_IDFLD CN 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/ '.
+  " ekrandan sifre arka plan isinin varyantina yazilmasin
+  IF SY-UCOMM EQ 'SJOB' AND P_PASS IS NOT INITIAL.
+
+    GV_CHECK = LCL_VIZITE_TEXT=>PICK(
+      IV_EN = `Background jobs read the password from SM59 only`
+      IV_TR = `Arka plan işi şifreyi yalnız SM59'dan okur` ).
+    MESSAGE GV_CHECK TYPE 'E'.
+
+  ENDIF.
+
+  " tablo ve alan adi dinamik SELECT'e girer: yalniz ad karakterleri,
+  " bosluk yok
+  CONDENSE: P_IDTAB, P_IDFLD.
+  CONCATENATE P_IDTAB P_IDFLD INTO GV_CHECK.
+
+  IF GV_CHECK CN 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/'.
 
     MESSAGE 'P_IDTAB / P_IDFLD ?' TYPE 'E'.
 
@@ -524,7 +542,13 @@ FORM MAIN.
 
   LS_SCREEN-USER = P_USER.
   LS_SCREEN-WORKPLACE = P_ISY.
-  LS_SCREEN-PASSWORD = P_PASS.
+  " arka planda ekran sifresi kullanilmaz, yalniz SM59
+  IF SY-BATCH EQ ABAP_FALSE.
+
+    LS_SCREEN-PASSWORD = P_PASS.
+
+  ENDIF.
+
   CONDENSE: LS_SCREEN-USER, LS_SCREEN-WORKPLACE.
 
   CREATE OBJECT LO_CLIENT
@@ -585,7 +609,14 @@ FORM MAIN.
                                  IT_IDS     = LT_IDS
                                  IS_TYPES   = LS_TYPES ).
 
-  PERFORM READ_ABSENCES CHANGING LT_ABSENCES.
+  PERFORM READ_ABSENCES CHANGING LT_ABSENCES LV_OK.
+
+  IF LV_OK EQ ABAP_FALSE.
+
+    " cakisma denetlenemedi: hicbir sey yazilmaz
+    RETURN.
+
+  ENDIF.
 
   CALL METHOD LCL_VIZITE_HR=>MARK_EXISTING
     EXPORTING
@@ -690,7 +721,8 @@ ENDFORM.
 *&      Form  READ_ABSENCES
 *&---------------------------------------------------------------------*
 FORM READ_ABSENCES CHANGING CT_ABSENCES
-                            TYPE LCL_VIZITE_HR=>TY_ABSENCES.
+                            TYPE LCL_VIZITE_HR=>TY_ABSENCES
+                            CV_OK TYPE ABAP_BOOL.
 
   DATA: LO_ERROR TYPE REF TO CX_ROOT.
 
@@ -700,6 +732,8 @@ FORM READ_ABSENCES CHANGING CT_ABSENCES
 
   DATA: LV_WHERE TYPE STRING,
         LV_TEXT  TYPE STRING.
+
+  CV_OK = ABAP_TRUE.
 
   LOOP AT GT_ITEMS INTO LS_ITEM
        WHERE STATUS EQ LCL_VIZITE_HR=>STATUS-MATCHED.
@@ -721,6 +755,7 @@ FORM READ_ABSENCES CHANGING CT_ABSENCES
 
         LV_TEXT = LO_ERROR->GET_TEXT( ).
         MESSAGE LV_TEXT TYPE 'S' DISPLAY LIKE 'E'.
+        CV_OK = ABAP_FALSE.
         RETURN.
 
     ENDTRY.
@@ -760,6 +795,13 @@ FORM CONFIRM_AND_WRITE USING IO_CLIENT TYPE REF TO LCL_VIZITE_CLIENT.
   ENDLOOP.
 
   IF LV_COUNT EQ 0.
+
+    RETURN.
+
+  ENDIF.
+
+  " test: yalniz onizleme, HR'de deneme ayrica secilirse
+  IF P_TEST EQ ABAP_TRUE AND P_SIM EQ ABAP_FALSE.
 
     RETURN.
 
@@ -817,7 +859,7 @@ FORM CONFIRM_AND_WRITE USING IO_CLIENT TYPE REF TO LCL_VIZITE_CLIENT.
         CATCH LCX_VIZITE INTO LO_ERROR.
 
           LV_TEXT = LO_ERROR->GET_TEXT( ).
-          CONCATENATE <LS_ITEM>-MESSAGE '; ' LV_TEXT
+          CONCATENATE <LS_ITEM>-MESSAGE `; ` LV_TEXT
                       INTO <LS_ITEM>-MESSAGE.
 
       ENDTRY.
@@ -917,7 +959,21 @@ FORM WRITE_ABSENCE CHANGING CS_ITEM TYPE LCL_VIZITE_HR=>TY_ITEM.
 
         ROLLBACK WORK.
 
+        " geri alinan kayit HR tamponunda kalmasin
+        CALL FUNCTION 'HR_PSBUFFER_INITIALIZE'.
+
       ENDIF.
+
+    CATCH CX_SY_DYN_CALL_ERROR INTO LO_ERROR.
+
+      LV_TEXT = LO_ERROR->GET_TEXT( ).
+      CS_ITEM-STATUS = LCL_VIZITE_HR=>STATUS-ERROR.
+      CS_ITEM-MESSAGE = LV_TEXT.
+
+  ENDTRY.
+
+  " kilit her durumda kalkar
+  TRY.
 
       CALL FUNCTION 'BAPI_EMPLOYEE_DEQUEUE'
         EXPORTING
@@ -925,12 +981,15 @@ FORM WRITE_ABSENCE CHANGING CS_ITEM TYPE LCL_VIZITE_HR=>TY_ITEM.
 
     CATCH CX_SY_DYN_CALL_ERROR INTO LO_ERROR.
 
-      LV_TEXT = LO_ERROR->GET_TEXT( ).
-      CS_ITEM-STATUS = LCL_VIZITE_HR=>STATUS-ERROR.
-      CS_ITEM-MESSAGE = LV_TEXT.
-      RETURN.
+      CLEAR LO_ERROR.
 
   ENDTRY.
+
+  IF CS_ITEM-STATUS EQ LCL_VIZITE_HR=>STATUS-ERROR.
+
+    RETURN.
+
+  ENDIF.
 
   IF LS_RETURN-TYPE CA 'EA'.
 
@@ -1084,8 +1143,10 @@ FORM SET_TEXTS.
             'Devamsızlık türü: hastalık' CHANGING LT_TEXTS,
     'P_AW4' 'P' 'Absence type: maternity'
             'Devamsızlık türü: analık' CHANGING LT_TEXTS,
-    'P_TEST' 'P' 'Test run (check, roll back)'
-             'Test (denetle, geri al)' CHANGING LT_TEXTS,
+    'P_TEST' 'P' 'Test run, write nothing'
+             'Test, hiçbir şey yazma' CHANGING LT_TEXTS,
+    'P_SIM' 'P' 'Test: try in HR, roll back'
+            'Test: HR''de dene, geri al' CHANGING LT_TEXTS,
     'P_CLOSE' 'P' 'Mark written reports as read'
               'Yazılan raporu SGK''da kapat' CHANGING LT_TEXTS,
     'P_DEST' 'P' 'SM59 SGK destination' 'SM59 SGK hedefi'

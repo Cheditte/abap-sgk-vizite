@@ -35,11 +35,12 @@ PARAMETERS: R_ONAY RADIOBUTTON GROUP ACT DEFAULT 'X'
 SELECTION-SCREEN END OF BLOCK B_ACT.
 
 SELECTION-SCREEN BEGIN OF BLOCK B_REP WITH FRAME TITLE T_REP.
-SELECT-OPTIONS: S_MED FOR GV_MEDULA NO INTERVALS OBLIGATORY.
-PARAMETERS: P_TCKN TYPE N LENGTH 11 MODIF ID OPN,
+SELECT-OPTIONS: S_MED FOR GV_MEDULA NO INTERVALS.
+PARAMETERS: P_TCKN TYPE C LENGTH 11 MODIF ID OPN,
             P_CUT TYPE D MODIF ID OPN,
             P_AFROM TYPE D MODIF ID APR,
-            P_ATO TYPE D MODIF ID APR.
+            P_ATO TYPE D MODIF ID APR,
+            P_BILD TYPE C LENGTH 20 MODIF ID APR.
 SELECTION-SCREEN END OF BLOCK B_REP.
 
 SELECTION-SCREEN BEGIN OF BLOCK B_NOT WITH FRAME TITLE T_NOT.
@@ -77,6 +78,7 @@ CLASS LCL_VIZITE_ONAY DEFINITION FINAL.
              DATE    TYPE D,
              TODAY   TYPE D,
              MAX     TYPE I,
+             BILD    TYPE C LENGTH 20,
            END OF TY_PARAMS.
 
     TYPES: BEGIN OF TY_ITEM,
@@ -151,6 +153,7 @@ CLASS LCL_VIZITE_ONAY DEFINITION FINAL.
       IMPORTING
         !IV_TEST       TYPE ABAP_BOOL
         !IV_BATCH      TYPE ABAP_BOOL
+        !IV_BINPT      TYPE ABAP_BOOL DEFAULT ABAP_FALSE
         !IV_AUTH       TYPE ABAP_BOOL
       RETURNING
         VALUE(RV_TEXT) TYPE STRING .
@@ -160,11 +163,14 @@ CLASS LCL_VIZITE_ONAY DEFINITION FINAL.
         !IV_ACTION     TYPE CSEQUENCE
       RETURNING
         VALUE(RV_TEXT) TYPE STRING .
-    CLASS-METHODS LAST_BILDIRIM
+    " tek bildirim varsa o; birden coksa IV_WANTED girilmeli
+    CLASS-METHODS CHOOSE_BILDIRIM
       IMPORTING
-        !IT_DETAILS  TYPE LIF_VIZITE=>TY_DETAILS
-      RETURNING
-        VALUE(RV_ID) TYPE STRING .
+        !IT_DETAILS TYPE LIF_VIZITE=>TY_DETAILS
+        !IV_WANTED  TYPE CSEQUENCE OPTIONAL
+      EXPORTING
+        !EV_ID      TYPE STRING
+        !EV_ERROR   TYPE STRING .
     CLASS-METHODS TO_NOTICE
       IMPORTING
         !IS_ITEM         TYPE TY_ITEM
@@ -190,8 +196,10 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
   METHOD PICK.
 
+    DATA: LT_IDS TYPE TY_IDS.
+
     DATA: LS_REPORT TYPE LIF_VIZITE=>TY_REPORT,
-          LS_ID     LIKE LINE OF IT_IDS.
+          LS_ID     LIKE LINE OF LT_IDS.
 
     DATA: LV_ID      TYPE CHAR20,
           LV_MISSING TYPE STRING,
@@ -199,7 +207,12 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
     CLEAR: ET_REPORTS, EV_ERROR.
 
-    LOOP AT IT_IDS INTO LS_ID.
+    " ayni id iki kez girilse de bir kez
+    LT_IDS = IT_IDS.
+    SORT LT_IDS BY SIGN OPTION LOW.
+    DELETE ADJACENT DUPLICATES FROM LT_IDS COMPARING SIGN OPTION LOW.
+
+    LOOP AT LT_IDS INTO LS_ID.
 
       IF LS_ID-SIGN NE 'I' OR LS_ID-OPTION NE 'EQ'.
 
@@ -410,7 +423,8 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
     ENDIF.
 
-    IF IV_BATCH EQ ABAP_TRUE.
+    " arka plan isi ya da batch input: onaylari kimse vermez
+    IF IV_BATCH EQ ABAP_TRUE OR IV_BINPT EQ ABAP_TRUE.
 
       RV_TEXT = LCL_VIZITE_TEXT=>PICK(
         IV_EN = `Live sending needs a person; not in a background job`
@@ -487,21 +501,81 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
   ENDMETHOD.
 
-  METHOD LAST_BILDIRIM.
+  METHOD CHOOSE_BILDIRIM.
+
+    DATA: LT_IDS TYPE STRING_TABLE.
 
     DATA: LS_DETAIL TYPE LIF_VIZITE=>TY_DETAIL.
+
+    DATA: LV_ID    TYPE STRING,
+          LV_ALL   TYPE STRING,
+          LV_LINES TYPE I.
+
+    CLEAR: EV_ID, EV_ERROR.
 
     LOOP AT IT_DETAILS INTO LS_DETAIL.
 
       IF LS_DETAIL-BILDIRIM_ID IS NOT INITIAL.
 
-        RV_ID = LS_DETAIL-BILDIRIM_ID.
+        READ TABLE LT_IDS
+             WITH KEY TABLE_LINE = LS_DETAIL-BILDIRIM_ID
+             TRANSPORTING NO FIELDS.
+        IF SY-SUBRC NE 0.
+
+          APPEND LS_DETAIL-BILDIRIM_ID TO LT_IDS.
+          CONCATENATE LV_ALL LS_DETAIL-BILDIRIM_ID INTO LV_ALL
+                      SEPARATED BY SPACE.
+
+        ENDIF.
 
       ENDIF.
 
       CLEAR: LS_DETAIL.
 
     ENDLOOP.
+
+    LV_LINES = LINES( LT_IDS ).
+    LV_ID = IV_WANTED.
+
+    IF LV_LINES EQ 0.
+
+      EV_ERROR = LCL_VIZITE_TEXT=>PICK(
+        IV_EN = `SGK lists no notice for this report`
+        IV_TR = `SGK bu rapor için bildirim göstermiyor` ).
+
+    ELSEIF LV_ID IS NOT INITIAL.
+
+      READ TABLE LT_IDS
+           WITH KEY TABLE_LINE = LV_ID
+           TRANSPORTING NO FIELDS.
+      IF SY-SUBRC EQ 0.
+
+        EV_ID = LV_ID.
+
+      ELSE.
+
+        EV_ERROR = LCL_VIZITE_TEXT=>PICK(
+          IV_EN = `Notice ID not on this report; it has:`
+          IV_TR = `Bildirim id bu raporda yok; olanlar:` ).
+        CONCATENATE EV_ERROR LV_ALL INTO EV_ERROR.
+
+      ENDIF.
+
+    ELSEIF LV_LINES EQ 1.
+
+      READ TABLE LT_IDS
+           INTO EV_ID
+           INDEX 1.
+
+    ELSE.
+
+      " hangisinin iptal edilecegini kullanici secer, tahmin yok
+      EV_ERROR = LCL_VIZITE_TEXT=>PICK(
+        IV_EN = `Several notices; enter the notice ID:`
+        IV_TR = `Birden çok bildirim var; bildirim id girin:` ).
+      CONCATENATE EV_ERROR LV_ALL INTO EV_ERROR.
+
+    ENDIF.
 
   ENDMETHOD.
 
@@ -549,6 +623,9 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
           LV_XML    TYPE STRING,
           LV_METHOD TYPE STRING,
           LV_REST   TYPE STRING,
+          LV_BODY   TYPE STRING,
+          LV_PART   TYPE STRING,
+          LV_ID     TYPE STRING,
           LV_OPEN   TYPE STRING.
 
     LV_METHOD = METHOD_NAME( IS_PARAMS-ACTION ).
@@ -591,21 +668,22 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
             LT_DETAILS = IO_CLIENT->APPROVED_DETAIL(
                            LS_REPORT-MEDULA_ID ).
-            LS_ITEM-BILDIRIM_ID = LAST_BILDIRIM( LT_DETAILS ).
+
+            CALL METHOD CHOOSE_BILDIRIM
+              EXPORTING
+                IT_DETAILS = LT_DETAILS
+                IV_WANTED  = IS_PARAMS-BILD
+              IMPORTING
+                EV_ID      = LV_ID
+                EV_ERROR   = LV_TEXT.
+
+            LS_ITEM-BILDIRIM_ID = LV_ID.
 
           CATCH LCX_VIZITE INTO LO_ERROR.
 
             LV_TEXT = LO_ERROR->GET_TEXT( ).
 
         ENDTRY.
-
-        IF LV_TEXT IS INITIAL AND LS_ITEM-BILDIRIM_ID IS INITIAL.
-
-          LV_TEXT = LCL_VIZITE_TEXT=>PICK(
-            IV_EN = `SGK lists no notice for this report`
-            IV_TR = `SGK bu rapor için bildirim göstermiyor` ).
-
-        ENDIF.
 
       ENDIF.
 
@@ -625,10 +703,10 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
         " onizlemede yalniz metot govdesi
         CONCATENATE '<ser:' LV_METHOD '>' INTO LV_OPEN.
-        SPLIT LV_XML AT LV_OPEN INTO LV_REST LV_XML.
+        SPLIT LV_XML AT LV_OPEN INTO LV_REST LV_BODY.
         CONCATENATE '</ser:' LV_METHOD '>' INTO LV_OPEN.
-        SPLIT LV_XML AT LV_OPEN INTO LV_XML LV_REST.
-        LS_ITEM-REQUEST = LV_XML.
+        SPLIT LV_BODY AT LV_OPEN INTO LV_PART LV_REST.
+        LS_ITEM-REQUEST = LV_PART.
 
       ENDIF.
 
@@ -685,13 +763,20 @@ FORM MAIN.
   DATA: LV_TEXT  TYPE STRING,
         LV_TCKN  TYPE STRING,
         LV_BATCH TYPE ABAP_BOOL,
+        LV_BINPT TYPE ABAP_BOOL,
         LV_AUTH  TYPE ABAP_BOOL.
 
   FIELD-SYMBOLS: <LS_ITEM> TYPE LCL_VIZITE_ONAY=>TY_ITEM.
 
   LS_SCREEN-USER = P_USER.
   LS_SCREEN-WORKPLACE = P_ISY.
-  LS_SCREEN-PASSWORD = P_PASS.
+  " arka planda ekran sifresi kullanilmaz, yalniz SM59
+  IF SY-BATCH EQ ABAP_FALSE.
+
+    LS_SCREEN-PASSWORD = P_PASS.
+
+  ENDIF.
+
   CONDENSE: LS_SCREEN-USER, LS_SCREEN-WORKPLACE.
 
   CREATE OBJECT LO_CLIENT
@@ -705,8 +790,10 @@ FORM MAIN.
   " canli gonderim engeli SGK'ya gitmeden once
   LV_BATCH = SY-BATCH.
   LV_AUTH = LO_CLIENT->HAS_AUTHORITY( LIF_VIZITE=>AUTH_SEND ).
+  LV_BINPT = SY-BINPT.
   LV_TEXT = LCL_VIZITE_ONAY=>SEND_BLOCKER( IV_TEST  = P_TEST
                                            IV_BATCH = LV_BATCH
+                                           IV_BINPT = LV_BINPT
                                            IV_AUTH  = LV_AUTH ).
 
   IF LV_TEXT IS NOT INITIAL.
@@ -734,6 +821,8 @@ FORM MAIN.
   LS_PARAMS-DATE = P_DATE.
   LS_PARAMS-TODAY = SY-DATUM.
   LS_PARAMS-MAX = P_MAX.
+  LS_PARAMS-BILD = P_BILD.
+  CONDENSE LS_PARAMS-BILD NO-GAPS.
 
   LOOP AT S_MED INTO LS_MED.
 
@@ -1183,10 +1272,41 @@ FORM CHECK_SCREEN.
 
   ENDIF.
 
+  " ekrandan sifre arka plan isinin varyantina yazilmasin
+  IF SY-UCOMM EQ 'SJOB' AND P_PASS IS NOT INITIAL.
+
+    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
+      IV_EN = `Background jobs read the password from SM59 only`
+      IV_TR = `Arka plan işi şifreyi yalnız SM59'dan okur` ).
+    MESSAGE LV_TEXT TYPE 'E'.
+
+  ENDIF.
+
   IF SY-UCOMM NE 'ONLI' AND SY-UCOMM NE 'PRIN'
      AND SY-UCOMM NE 'SJOB'.
 
     RETURN.
+
+  ENDIF.
+
+  IF S_MED[] IS INITIAL.
+
+    LV_TEXT = LCL_VIZITE_TEXT=>PICK(
+      IV_EN = `Enter the report IDs one by one`
+      IV_TR = `Rapor id'lerini tek tek girin` ).
+    MESSAGE LV_TEXT TYPE 'E'.
+
+  ENDIF.
+
+  IF R_IPTL EQ ABAP_TRUE AND ( P_AFROM IS INITIAL OR P_ATO IS INITIAL ).
+
+    MESSAGE E055(00).
+
+  ENDIF.
+
+  IF R_IPTL EQ ABAP_FALSE AND P_TCKN IS INITIAL AND P_CUT IS INITIAL.
+
+    MESSAGE E055(00).
 
   ENDIF.
 
@@ -1257,6 +1377,8 @@ FORM SET_TEXTS.
     'P_AFROM' 'P' 'Approved from' 'Onay tarihi başlangıç'
               CHANGING LT_TEXTS,
     'P_ATO' 'P' 'Approved to' 'Onay tarihi bitiş' CHANGING LT_TEXTS,
+    'P_BILD' 'P' 'Notice ID (if several)'
+             'Bildirim id (birden çoksa)' CHANGING LT_TEXTS,
     'P_NIT' 'P' 'Worked during the rest?' 'İstirahatte çalıştı mı'
             CHANGING LT_TEXTS,
     'P_DATE' 'P' 'Notice date (else report end)'
@@ -1531,6 +1653,16 @@ CLASS LTC_ONAY IMPLEMENTATION.
 
     LV_TEXT = LCL_VIZITE_ONAY=>SEND_BLOCKER( IV_TEST  = ABAP_FALSE
                                              IV_BATCH = ABAP_FALSE
+                                             IV_BINPT = ABAP_TRUE
+                                             IV_AUTH  = ABAP_TRUE ).
+    IF LV_TEXT IS INITIAL.
+
+      CL_AUNIT_ASSERT=>FAIL( MSG = 'live in batch input allowed' ).
+
+    ENDIF.
+
+    LV_TEXT = LCL_VIZITE_ONAY=>SEND_BLOCKER( IV_TEST  = ABAP_FALSE
+                                             IV_BATCH = ABAP_FALSE
                                              IV_AUTH  = ABAP_FALSE ).
     CL_AUNIT_ASSERT=>ASSERT_CHAR_CP( ACT = LV_TEXT
                                      EXP = '*ZCHE_VIZITE_ONAY*' ).
@@ -1577,6 +1709,23 @@ CLASS LTC_ONAY IMPLEMENTATION.
     LV_LINES = LINES( LT_REPORTS ).
     CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_LINES
                                     EXP = 1 ).
+
+    " ayni id iki kez: yine bir rapor
+    APPEND LS_ID TO LT_IDS.
+
+    CALL METHOD LCL_VIZITE_ONAY=>PICK
+      EXPORTING
+        IT_REPORTS = LT_ALL
+        IT_IDS     = LT_IDS
+        IV_MAX     = 10
+      IMPORTING
+        ET_REPORTS = LT_REPORTS
+        EV_ERROR   = LV_ERROR.
+
+    LV_LINES = LINES( LT_REPORTS ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_LINES
+                                    EXP = 1 ).
+    DELETE LT_IDS INDEX 2.
 
     " listede olmayan id: hicbiri gonderilmez
     LS_ID-LOW = '900000000000000009'.
@@ -1648,18 +1797,68 @@ CLASS LTC_ONAY IMPLEMENTATION.
 
     DATA: LS_DETAIL TYPE LIF_VIZITE=>TY_DETAIL.
 
-    DATA: LV_ID TYPE STRING.
+    DATA: LV_ID    TYPE STRING,
+          LV_ERROR TYPE STRING.
 
-    LS_DETAIL-BILDIRIM_ID = '11'.
-    APPEND LS_DETAIL TO LT_DETAILS.
     LS_DETAIL-BILDIRIM_ID = '12'.
     APPEND LS_DETAIL TO LT_DETAILS.
     CLEAR LS_DETAIL.
     APPEND LS_DETAIL TO LT_DETAILS.
 
-    LV_ID = LCL_VIZITE_ONAY=>LAST_BILDIRIM( LT_DETAILS ).
+    " tek bildirim: o secilir
+    CALL METHOD LCL_VIZITE_ONAY=>CHOOSE_BILDIRIM
+      EXPORTING
+        IT_DETAILS = LT_DETAILS
+      IMPORTING
+        EV_ID      = LV_ID
+        EV_ERROR   = LV_ERROR.
+
     CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_ID
                                     EXP = `12` ).
+    CL_AUNIT_ASSERT=>ASSERT_INITIAL( LV_ERROR ).
+
+    " iki bildirim, yenisi once gelir: tahmin yok, secim istenir
+    LS_DETAIL-BILDIRIM_ID = '11'.
+    APPEND LS_DETAIL TO LT_DETAILS.
+
+    CALL METHOD LCL_VIZITE_ONAY=>CHOOSE_BILDIRIM
+      EXPORTING
+        IT_DETAILS = LT_DETAILS
+      IMPORTING
+        EV_ID      = LV_ID
+        EV_ERROR   = LV_ERROR.
+
+    CL_AUNIT_ASSERT=>ASSERT_INITIAL( LV_ID ).
+    CL_AUNIT_ASSERT=>ASSERT_CHAR_CP( ACT = LV_ERROR
+                                     EXP = '* 12 11' ).
+
+    CALL METHOD LCL_VIZITE_ONAY=>CHOOSE_BILDIRIM
+      EXPORTING
+        IT_DETAILS = LT_DETAILS
+        IV_WANTED  = '11'
+      IMPORTING
+        EV_ID      = LV_ID
+        EV_ERROR   = LV_ERROR.
+
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_ID
+                                    EXP = `11` ).
+    CL_AUNIT_ASSERT=>ASSERT_INITIAL( LV_ERROR ).
+
+    CALL METHOD LCL_VIZITE_ONAY=>CHOOSE_BILDIRIM
+      EXPORTING
+        IT_DETAILS = LT_DETAILS
+        IV_WANTED  = '99'
+      IMPORTING
+        EV_ID      = LV_ID
+        EV_ERROR   = LV_ERROR.
+
+    CL_AUNIT_ASSERT=>ASSERT_INITIAL( LV_ID ).
+
+    IF LV_ERROR IS INITIAL.
+
+      CL_AUNIT_ASSERT=>FAIL( MSG = 'unknown notice id accepted' ).
+
+    ENDIF.
 
   ENDMETHOD.
 
