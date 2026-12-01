@@ -543,7 +543,13 @@ INITIALIZATION.
   GV_CONF = LCL_VIZITE_CONFIG=>GET(
               IV_NAME    = LCL_VIZITE_CONFIG=>NAME-CLOSE
               IV_DEFAULT = 'X' ).
-  P_CLOSE = GV_CONF.
+
+  " kurulum kapaliyi '-' diye saklar
+  IF GV_CONF EQ 'X'.
+
+    P_CLOSE = ABAP_TRUE.
+
+  ENDIF.
 
 AT SELECTION-SCREEN OUTPUT.
 
