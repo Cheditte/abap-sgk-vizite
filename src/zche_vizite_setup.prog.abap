@@ -942,7 +942,6 @@ FORM SAVE_DEST USING IV_NAME   TYPE RFCDEST
         LV_SSL    TYPE RFCDISPLAY-RFCSNC,
         LV_AUTH   TYPE DESTAUTH,
         LV_ACTION TYPE C LENGTH 1,
-        LV_ACTVT  TYPE C LENGTH 2,
         LV_SUBRC  TYPE SY-SUBRC,
         LV_TEXT   TYPE STRING.
 
@@ -957,29 +956,7 @@ FORM SAVE_DEST USING IV_NAME   TYPE RFCDEST
 
   DO 2 TIMES.
 
-    " SM59 yonetim yetkisi; ekleme 01, degistirme 02
-    IF LV_ACTION EQ 'I'.
-
-      LV_ACTVT = '01'.
-
-    ELSE.
-
-      LV_ACTVT = '02'.
-
-    ENDIF.
-
-    AUTHORITY-CHECK OBJECT 'S_RFC_ADM'
-      ID 'ACTVT'     FIELD LV_ACTVT
-      ID 'RFC_TYPE'  FIELD 'G'
-      ID 'RFCDEST'   FIELD IV_NAME
-      ID 'ICF_VALUE' DUMMY.
-    IF SY-SUBRC NE 0.
-
-      LV_SUBRC = 2.
-      EXIT.
-
-    ENDIF.
-
+    " S_RFC_ADM'yi fonksiyon kendisi denetler (01 ekle, 02 degistir)
     CALL FUNCTION 'RFC_MODIFY_HTTP_DEST_TO_EXT'
       EXPORTING
         DESTINATION               = IV_NAME
@@ -998,7 +975,7 @@ FORM SAVE_DEST USING IV_NAME   TYPE RFCDEST
 
     IF LV_SUBRC EQ 1 AND LV_ACTION EQ 'I'.
 
-      LV_ACTION = 'U'.
+      LV_ACTION = 'M'.
       CONTINUE.
 
     ENDIF.

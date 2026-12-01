@@ -255,6 +255,15 @@ CLASS LCL_VIZITE_TEXT IMPLEMENTATION.
                     ` PSE'sine ekleyin`
                     INTO LV_TR.
 
+      WHEN 'BAD_TLS'.
+
+        CONCATENATE `&1 is not SSL on port 443;`
+                    ` the password is not sent`
+                    INTO LV_EN.
+        CONCATENATE `&1 SSL ve 443 portu değil;`
+                    ` şifre gönderilmedi`
+                    INTO LV_TR.
+
       WHEN 'BAD_HOST'.
 
         CONCATENATE `&1 does not point to uyg.sgk.gov.tr (&2);`
@@ -1630,6 +1639,12 @@ INTERFACE LIF_VIZITE_BACKEND.
       VALUE(RV_HOST)  TYPE STRING
     RAISING
       LCX_VIZITE .
+  " SSL etkin ve port 443 mu
+  METHODS READ_TLS
+    IMPORTING
+      !IV_DESTINATION TYPE RFCDEST
+    RETURNING
+      VALUE(RV_OK)    TYPE ABAP_BOOL .
   " Yalniz cevap hic gelmediyse hata verir
   METHODS CALL
     IMPORTING
@@ -1718,7 +1733,7 @@ CLASS LCL_VIZITE_BACKEND IMPLEMENTATION.
 
   METHOD LIF_VIZITE_BACKEND~READ_HOST.
 
-    DATA: LV_HOST TYPE RFCDISPLAY-RFCHOST,
+    DATA: LV_HOST TYPE RFCHOST_EXT,
           LV_TEXT TYPE STRING.
 
     CALL FUNCTION 'RFC_READ_HTTP_DESTINATION'
@@ -1746,6 +1761,34 @@ CLASS LCL_VIZITE_BACKEND IMPLEMENTATION.
     ENDIF.
 
     RV_HOST = LV_HOST.
+
+  ENDMETHOD.
+
+  METHOD LIF_VIZITE_BACKEND~READ_TLS.
+
+    DATA: LV_SSL  TYPE RFCSNC,
+          LV_PORT TYPE RFCSYSID.
+
+    CALL FUNCTION 'RFC_READ_HTTP_DESTINATION'
+      EXPORTING
+        DESTINATION             = IV_DESTINATION
+        AUTHORITY_CHECK         = SPACE
+      IMPORTING
+        SERVICENR               = LV_PORT
+        SSL                     = LV_SSL
+      EXCEPTIONS
+        AUTHORITY_NOT_AVAILABLE = 1
+        DESTINATION_NOT_EXIST   = 2
+        INFORMATION_FAILURE     = 3
+        INTERNAL_FAILURE        = 4
+        NO_HTTP_DESTINATION     = 5
+        OTHERS                  = 6.
+    IF SY-SUBRC EQ 0 AND LV_SSL IS NOT INITIAL
+       AND LV_PORT EQ '443'.
+
+      RV_OK = ABAP_TRUE.
+
+    ENDIF.
 
   ENDMETHOD.
 
@@ -2352,12 +2395,27 @@ CLASS LCL_VIZITE_CLIENT IMPLEMENTATION.
       TRANSLATE LV_HOST TO LOWER CASE.
       CONDENSE LV_HOST NO-GAPS.
 
+      LV_DEST = MV_DEST.
+
       IF LV_HOST NE LIF_VIZITE=>SGK_HOST.
 
-        LV_DEST = MV_DEST.
         LV_TEXT = LCL_VIZITE_TEXT=>GET( IV_KEY = 'BAD_HOST'
                                         IV_1   = LV_DEST
                                         IV_2   = LV_HOST ).
+        RAISE EXCEPTION TYPE LCX_VIZITE
+          EXPORTING
+            CODE = LIF_VIZITE=>CODE-BAD_HOST
+            TEXT = LV_TEXT.
+
+      ENDIF.
+
+      " sifre duz HTTP ile gitmesin
+      LV_YES = MO_BACKEND->READ_TLS( MV_DEST ).
+
+      IF LV_YES EQ ABAP_FALSE.
+
+        LV_TEXT = LCL_VIZITE_TEXT=>GET( IV_KEY = 'BAD_TLS'
+                                        IV_1   = LV_DEST ).
         RAISE EXCEPTION TYPE LCX_VIZITE
           EXPORTING
             CODE = LIF_VIZITE=>CODE-BAD_HOST
@@ -2916,7 +2974,8 @@ CLASS LTD_VIZITE_BACKEND DEFINITION FINAL FOR TESTING.
           MT_BODIES  TYPE STRING_TABLE,
           MT_DENIED  TYPE STRING_TABLE.
 
-    DATA: MV_HOST   TYPE STRING VALUE `uyg.sgk.gov.tr`,
+    DATA: MV_TLS    TYPE ABAP_BOOL VALUE ABAP_TRUE,
+          MV_HOST   TYPE STRING VALUE `uyg.sgk.gov.tr`,
           MV_TYPE   TYPE RFCDES-RFCTYPE VALUE 'G',
           MV_PREFIX TYPE STRING VALUE `/11111111110/1234/gizli`,
           MV_STATUS TYPE I VALUE 200.
@@ -2957,6 +3016,12 @@ CLASS LTD_VIZITE_BACKEND IMPLEMENTATION.
   METHOD LIF_VIZITE_BACKEND~READ_HOST.
 
     RV_HOST = MV_HOST.
+
+  ENDMETHOD.
+
+  METHOD LIF_VIZITE_BACKEND~READ_TLS.
+
+    RV_OK = MV_TLS.
 
   ENDMETHOD.
 
@@ -4128,6 +4193,24 @@ CLASS LTC_CLIENT IMPLEMENTATION.
 
     DATA: LV_CALLS TYPE I,
           LV_XML   TYPE STRING.
+
+    " SSL kapali: sifre hic gonderilmez
+    MO_DOUBLE->MV_TLS = ABAP_FALSE.
+
+    TRY.
+
+        MO_CUT->TEST_LOGIN( ).
+        CL_AUNIT_ASSERT=>FAIL( MSG = 'no TLS accepted' ).
+
+      CATCH LCX_VIZITE INTO LO_ERROR.
+
+        CL_AUNIT_ASSERT=>ASSERT_EQUALS(
+          ACT = LO_ERROR->CODE
+          EXP = LIF_VIZITE=>CODE-BAD_HOST ).
+
+    ENDTRY.
+
+    MO_DOUBLE->MV_TLS = ABAP_TRUE.
 
     " hedef baska sunucuya cevrilmis: sifre hic gonderilmez
     MO_DOUBLE->MV_HOST = `UYG.SGK.GOV.TR.example.com`.
