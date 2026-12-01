@@ -1209,6 +1209,12 @@ CLASS LCL_VIZITE_SOAP DEFINITION FINAL.
         !IV_PATTERN    TYPE CSEQUENCE
       RETURNING
         VALUE(RO_NODE) TYPE REF TO IF_IXML_NODE .
+    " SGK bos dizi ogesini xsi:nil ile gonderebilir (WSDL nillable)
+    CLASS-METHODS ROW_EMPTY
+      IMPORTING
+        !IT_FIELDS    TYPE LIF_VIZITE=>TY_FIELDS
+      RETURNING
+        VALUE(RV_YES) TYPE ABAP_BOOL .
     CLASS-METHODS READ_ROW
       IMPORTING
         !IO_NODE         TYPE REF TO IF_IXML_NODE
@@ -1332,6 +1338,7 @@ CLASS LCL_VIZITE_SOAP IMPLEMENTATION.
           LV_REST   TYPE STRING,
           LV_BODY   TYPE STRING,
           LV_NESTED TYPE ABAP_BOOL,
+          LV_EMPTY  TYPE ABAP_BOOL,
           LV_NAME   TYPE STRING,
           LV_VALUE  TYPE STRING,
           LV_ELEM   TYPE ABAP_BOOL,
@@ -1435,7 +1442,14 @@ CLASS LCL_VIZITE_SOAP IMPLEMENTATION.
           IF LV_NESTED EQ ABAP_FALSE.
 
             LT_FIELDS = READ_ROW( LO_CHILD ).
-            APPEND LT_FIELDS TO ET_ROWS.
+            LV_EMPTY = ROW_EMPTY( LT_FIELDS ).
+
+            IF LV_EMPTY EQ ABAP_FALSE.
+
+              APPEND LT_FIELDS TO ET_ROWS.
+
+            ENDIF.
+
             CLEAR LT_FIELDS.
 
           ENDIF.
@@ -1447,7 +1461,14 @@ CLASS LCL_VIZITE_SOAP IMPLEMENTATION.
             IF LO_ITEM->GET_TYPE( ) EQ IF_IXML_NODE=>CO_NODE_ELEMENT.
 
               LT_FIELDS = READ_ROW( LO_ITEM ).
-              APPEND LT_FIELDS TO ET_ROWS.
+              LV_EMPTY = ROW_EMPTY( LT_FIELDS ).
+
+              IF LV_EMPTY EQ ABAP_FALSE.
+
+                APPEND LT_FIELDS TO ET_ROWS.
+
+              ENDIF.
+
               CLEAR LT_FIELDS.
 
             ENDIF.
@@ -1493,6 +1514,32 @@ CLASS LCL_VIZITE_SOAP IMPLEMENTATION.
       BAD_REPLY( IV_WHY = 'no sonucKod' ).
 
     ENDIF.
+
+  ENDMETHOD.
+
+  METHOD ROW_EMPTY.
+
+    DATA: LS_FIELD TYPE LIF_VIZITE=>TY_FIELD.
+
+    DATA: LV_VALUE TYPE STRING.
+
+    RV_YES = ABAP_TRUE.
+
+    LOOP AT IT_FIELDS INTO LS_FIELD.
+
+      LV_VALUE = LS_FIELD-VALUE.
+      CONDENSE LV_VALUE.
+
+      IF LV_VALUE IS NOT INITIAL.
+
+        RV_YES = ABAP_FALSE.
+        EXIT.
+
+      ENDIF.
+
+      CLEAR: LS_FIELD.
+
+    ENDLOOP.
 
   ENDMETHOD.
 
@@ -3378,6 +3425,7 @@ CLASS LTC_SOAP DEFINITION FINAL FOR TESTING.
     METHODS READS_ITEMS FOR TESTING RAISING LCX_VIZITE.
     METHODS READS_TYPED_ITEMS FOR TESTING RAISING LCX_VIZITE.
     METHODS READS_FLAT_ARRAY FOR TESTING RAISING LCX_VIZITE.
+    METHODS SKIPS_NIL_ITEMS FOR TESTING RAISING LCX_VIZITE.
     METHODS SPLITS_FULL_NAME FOR TESTING.
     METHODS READS_FAULT FOR TESTING.
     METHODS REJECTS_TEXT FOR TESTING.
@@ -3628,6 +3676,38 @@ CLASS LTC_SOAP IMPLEMENTATION.
     LV_LINES = LINES( LT_ROWS ).
     CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_LINES
                                     EXP = 2 ).
+
+  ENDMETHOD.
+
+  METHOD SKIPS_NIL_ITEMS.
+
+    DATA: LT_ROWS TYPE LIF_VIZITE=>TY_ROWS.
+
+    DATA: LV_XML   TYPE STRING,
+          LV_LINES TYPE I.
+
+    " WSDL: dizi ogeleri nillable; bos oge satir sayilmaz
+    CONCATENATE '<raporBeanArray>'
+                '<RaporBean xsi:nil="true"/>'
+                '<RaporBean><TCKIMLIKNO>10000000146</TCKIMLIKNO>'
+                '<VAKA>3</VAKA></RaporBean>'
+                '</raporBeanArray>'
+                '<tarihSorguBean><TarihSorguBean xsi:nil="true"/>'
+                '</tarihSorguBean>'
+                '<sonucKod>0</sonucKod>'
+                INTO LV_XML.
+    LV_XML = LTH_VIZITE=>ENVELOPE( IV_METHOD = 'raporAramaKimlikNo'
+                                   IV_INNER  = LV_XML ).
+
+    CALL METHOD LCL_VIZITE_SOAP=>PARSE
+      EXPORTING
+        IV_XML  = LV_XML
+      IMPORTING
+        ET_ROWS = LT_ROWS.
+
+    LV_LINES = LINES( LT_ROWS ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_LINES
+                                    EXP = 1 ).
 
   ENDMETHOD.
 
