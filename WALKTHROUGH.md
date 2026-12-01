@@ -8,9 +8,67 @@ SAP calls Vizite over SOAP/HTTPS through the SM59 destination. You can list retu
 
 <a name="kurulum"></a>
 
-## 1. Prepare the Vizite account
+## 1. Get the SGK credentials
 
-Obtain the Vizite username, short workplace code and workplace password from your authorized account administrator. The field expects the short code. Check your authorized account on the [SGK Vizite sign-in page](https://uyg.sgk.gov.tr/vizite/welcome.do). This project has not verified whether the e-Bildirge credentials work for the Vizite web service. No public Vizite test environment is known.
+This section is for someone who knows nothing about the SGK side yet. The program has no account of its own. It signs in with the same details the workplace already uses to approve reports in Vizite.
+
+### What you need
+
+According to [SGK's web-service guide](https://e.sgk.gov.tr/Download/DownloadFile?d=bf271de4-fea9-4557-a460-957858589cf9&f=14efb1dd-412f-4571-bfa1-3bcdacf999b5.pdf), the sign-in method (`wsLogin`) takes three values. They are the same as on the Vizite web page.
+
+| Value | SGK name | Format | Setup screen field |
+|---|---|---|---|
+| User code | Kullanıcı Kodu (user name) | Up to 11 characters | **Vizite kullanıcısı** |
+| Workplace code | İşyeri Kodu | Up to 4 digits. Usually `0` for the main employer, the subcontractor number for a subcontractor | **SGK işyeri kodu** |
+| Workplace password | İşyeri Şifresi | Up to 36 characters | **Şifre (boşsa korunur)** |
+
+Three things people mix up:
+
+- **The workplace code is not the workplace registration number (sicil).** Do not enter the long number.
+- **The e-Devlet and e-SGK passwords do not work.** You need the workplace's e-Bildirge (SGK employer system) details.
+- **The e-Bildirge "system password" (sistem şifresi) is not used.** The web service takes only the **workplace password** (işyeri şifresi). They are two different passwords.
+
+### Who has them
+
+Try in this order:
+
+1. **Ask inside the company.** Whoever approves reports in Vizite today already uses these details. That is usually HR, payroll or the external accountant (mali müşavir).
+2. **e-Devlet.** If nobody knows, the employer or an authorised employer representative can view the workplace's user code and workplace password in SGK's employer password service on e-Devlet (e-SGK Şifre).
+3. **Apply to SGK.** If e-Devlet does not show them, or a new password is needed, apply for employer credentials at the SGK provincial office or social security centre that the workplace belongs to. A representative may need a notarised power of attorney.
+
+A company with several SGK workplace files has separate credentials for each file. Enter each file as a separate workplace on the setup screen. The program tells workplaces apart by workplace code. In this version, two files with the same workplace code (for example both `0`) cannot be set up together.
+
+Do not pass the credentials around by e-mail or chat. Let the authorised person type them into the setup screen.
+
+### Try them on SGK's own page first
+
+1. Open the [SGK Vizite sign-in page](https://uyg.sgk.gov.tr/vizite/welcome.do) and choose the employer sign-in.
+2. Enter the user code, workplace code and workplace password. The page may also ask for a verification code sent to the phone registered with SGK.
+3. If the reports page opens, the details are correct. Continue with the SAP setup.
+
+Whether the web service also asks for SMS verification has not been tested with a live account. `wsLogin` in the guide takes only the three values above.
+
+### Run the sign-in test in SAP
+
+Save the details on the setup screen in [section 4](#4-set-up-the-reports-and-destinations) and press **SGK girişini dene** (test SGK sign-in). It only signs in. It reads no reports and sends no notices.
+
+| Result | Meaning | What to do |
+|---|---|---|
+| `0` | Signed in | Setup is ready. |
+| `105` | SGK rejected the user, workplace code or password | The program does not retry. Try the same details on the web page again. If they work there but not here, ask the workplace's SGK office about Vizite web-service access. Do not retry with wrong details again and again. |
+| `NO_TRUST` | SAP does not trust SGK's certificate | Have the Basis administrator do [section 3](#3-set-up-certificate-trust-in-strust). |
+| SSL or port warning | The SM59 destination has no SSL or is not on port 443 | Fix `ZCHE_VIZITE` as in the [manual SM59 table](#manual-sm59-setup). The program does not send the password in this case. |
+| `SGK HTTP …` or connection error | The SAP server cannot reach SGK | Have the Basis administrator check that the server can reach `uyg.sgk.gov.tr:443` (firewall, proxy). |
+
+### How the connection works
+
+On each run:
+
+1. The report reads the user code, workplace code and password from the workplace's credential destination (`ZCHE_VIZITE_KEY_<workplace code>`). The user needs `S_ICF` authorization for that destination ([section 9](#9-assign-separate-authorizations)).
+2. If the SGK destination (`ZCHE_VIZITE`) is not `uyg.sgk.gov.tr` with SSL on port 443, the password is not sent.
+3. `wsLogin` signs in. SGK returns a token valid for 30 minutes. The program uses it for 25 minutes, then signs in again.
+4. Report queries, read-and-close and notices use that token. If the token has expired (`106`), the program signs in once more. On a password error (`105`) it stops.
+5. SGK returns at most 100 reports per query. Once read reports are closed at SGK, the next query brings the newer ones ([section 6](#raporlar)).
 
 ## 2. Install the programs you need
 

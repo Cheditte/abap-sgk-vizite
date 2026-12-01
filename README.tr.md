@@ -14,7 +14,8 @@ SAP’den SGK Vizite’ye bağlanıp iş göremezlik raporlarını listeleyebili
 
 | Amacınız | Rehber |
 |---|---|
-| Vizite hesabını ve SAP bağlantısını hazırlamak | [Kurulum](WALKTHROUGH.tr.md#kurulum) |
+| SGK kullanıcı kodu ve şifresinin nereden alınacağını öğrenmek | [SGK giriş bilgileri](WALKTHROUGH.tr.md#kurulum) |
+| Programları kurup SAP bağlantısını yapmak | [Kurulum](WALKTHROUGH.tr.md#2-yalnız-gereken-programları-kurun) |
 | Açık, TC ile veya onaylı raporları görmek | [Raporları listeleme](WALKTHROUGH.tr.md#raporlar) |
 | Raporu SAP HR devamsızlığına dönüştürmek | [SAP HR’ye yazma](WALKTHROUGH.tr.md#sap-hr) |
 | İşveren bildirimi göndermek veya iptal etmek | [Çalışmazlık bildirimi](WALKTHROUGH.tr.md#bildirim) |

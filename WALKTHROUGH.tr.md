@@ -8,9 +8,67 @@ SAP, SM59 üzerinden Vizite’ye SOAP istekleri gönderir. Dönen raporları lis
 
 <a name="kurulum"></a>
 
-## 1. Vizite bilgilerini hazırlayın
+## 1. SGK giriş bilgilerini edinin
 
-Vizite kullanıcı adı, kısa işyeri kodu ve işyeri şifresini yetkili hesap yöneticisinden alın. Bu alana işyeri sicil numarası yerine kısa kod girilir. Yetkili hesabınızla [SGK Vizite giriş ekranında](https://uyg.sgk.gov.tr/vizite/welcome.do) oturum açmayı deneyin. e-Bildirge bilgilerinin Vizite web servisinde kullanılabildiği doğrulanmadı. Herkese açık bir Vizite test ortamı bilinmiyor.
+Bu bölüm, SGK tarafında hiçbir şey bilmeyen biri için yazıldı. Program SGK'ya kendi başına bir hesapla bağlanmaz. İşyerinin Vizite'de rapor onaylarken kullandığı bilgilerle bağlanır.
+
+### Hangi bilgiler gerekiyor
+
+[SGK'nın web servis kılavuzuna](https://e.sgk.gov.tr/Download/DownloadFile?d=bf271de4-fea9-4557-a460-957858589cf9&f=14efb1dd-412f-4571-bfa1-3bcdacf999b5.pdf) göre giriş metodu (`wsLogin`) üç bilgi ister. Bunlar Vizite web ekranındaki bilgilerle aynıdır.
+
+| Bilgi | SGK'daki adı | Biçim | Kurulum ekranındaki alan |
+|---|---|---|---|
+| Kullanıcı kodu | Kullanıcı Kodu (kullanıcı adı) | En çok 11 karakter | **Vizite kullanıcısı** |
+| İşyeri kodu | İşyeri Kodu | En çok 4 rakam. Ana işverende genelde `0`, alt işverende alt işveren numarası | **SGK işyeri kodu** |
+| İşyeri şifresi | İşyeri Şifresi | En çok 36 karakter | **Şifre (boşsa korunur)** |
+
+Karıştırılan üç şey:
+
+- **İşyeri kodu, işyeri sicil numarası değildir.** Uzun sicil numarasını girmeyin.
+- **e-Devlet şifresi ve e-SGK şifresi işe yaramaz.** Gereken, işyerinin e-Bildirge (SGK işveren sistemi) bilgileridir.
+- **e-Bildirge'deki "sistem şifresi" istenmez.** Web servis yalnız **işyeri şifresini** alır. İki şifre ayrıdır.
+
+### Bilgileri kimden alırsınız
+
+Sırayla deneyin:
+
+1. **Şirket içinde sorun.** Bugün Vizite'de raporları onaylayan kişi bu bilgileri zaten kullanıyor. Genelde İK, bordro birimi ya da mali müşavirdedir.
+2. **e-Devlet.** Bilgiyi kimse bilmiyorsa işveren ya da yetkili işveren vekili, e-Devlet'teki SGK işveren şifre hizmetinden (e-SGK Şifre) işyerinin kullanıcı kodunu ve işyeri şifresini görüntüleyebilir.
+3. **SGK'ya başvuru.** e-Devlet'te görünmüyorsa ya da yeni şifre gerekiyorsa işyerinin bağlı olduğu SGK il müdürlüğüne veya sosyal güvenlik merkezine işveren şifresi başvurusu yapılır. İşlemi vekil yapacaksa noter onaylı vekaletname istenebilir.
+
+Aynı şirketin birden çok SGK işyeri dosyası varsa her dosyanın kendi kullanıcı kodu ve şifresi olur. Kurulum ekranında her dosya ayrı bir işyeri olarak girilir. Program işyerlerini işyeri koduna göre ayırır. Bu yüzden işyeri kodu aynı olan iki dosya (örneğin ikisi de `0`) bugünkü sürümde birlikte tanımlanamaz.
+
+Bilgileri e-posta veya mesajla dolaştırmayın. Kurulum ekranına doğrudan, yetkili kişi girsin.
+
+### Bilgileri önce SGK'nın kendi ekranında deneyin
+
+1. [SGK Vizite giriş ekranını](https://uyg.sgk.gov.tr/vizite/welcome.do) açın ve işveren girişini seçin.
+2. Kullanıcı kodu, işyeri kodu ve işyeri şifresini girin. Ekran ek bilgi ya da SGK'ya kayıtlı telefona gelen bir doğrulama kodu isteyebilir.
+3. Raporlar ekranı açılıyorsa bilgiler doğrudur. SAP kurulumuna geçin.
+
+Web servis girişinin SMS doğrulaması isteyip istemediği gerçek bir hesapla denenmedi. Kılavuzdaki `wsLogin` yalnız yukarıdaki üç bilgiyi alır.
+
+### SAP'de giriş testini yapın
+
+[4. bölümdeki](#4-kurulum-raporuyla-ayarları-yapın) kurulum ekranında bilgileri kaydedin ve **SGK girişini dene** düğmesine basın. Bu düğme yalnız giriş yapar; rapor okumaz, bildirim göndermez.
+
+| Sonuç | Anlamı | Ne yapılır |
+|---|---|---|
+| `0` | Giriş başarılı | Kurulum hazır. |
+| `105` | SGK kullanıcıyı, işyeri kodunu ya da şifreyi kabul etmedi | Program tekrar denemez. Bilgileri web ekranında yeniden deneyin. Web'de çalışıp burada çalışmıyorsa işyerinin SGK müdürlüğüne Vizite web servis erişimini sorun. Yanlış bilgiyle arka arkaya denemeyin. |
+| `NO_TRUST` | SAP, SGK sertifikasına güvenmiyor | [3. bölüm](#3-strust-ile-sgk-sertifikasına-güvenin) adımını Basis yöneticisine yaptırın. |
+| SSL ya da port uyarısı | SM59 kaydı SSL'siz veya 443 dışında | `ZCHE_VIZITE` kaydını [elle kurulum](#elle-sm59-kurulumu) tablosuna göre düzeltin. Program şifreyi bu durumda göndermez. |
+| `SGK HTTP …` ya da bağlantı hatası | SAP sunucusu SGK'ya ulaşamıyor | Basis yöneticisi, sunucunun `uyg.sgk.gov.tr:443` adresine çıkabildiğini (güvenlik duvarı, proxy) kontrol etsin. |
+
+### Bağlantı nasıl çalışır
+
+Her çalıştırmada aşağıdakiler olur:
+
+1. Rapor, işyerinin kasa kaydından (`ZCHE_VIZITE_KEY_<işyeri kodu>`) kullanıcı kodunu, işyeri kodunu ve şifreyi okur. Bunun için kullanıcının o kayda `S_ICF` yetkisi olmalıdır ([9. bölüm](#9-yetkileri-ayırın)).
+2. SGK bağlantısının (`ZCHE_VIZITE`) adresi `uyg.sgk.gov.tr`, SSL'i açık ve portu 443 değilse şifre gönderilmez.
+3. `wsLogin` ile giriş yapılır. SGK 30 dakika geçerli bir anahtar (token) verir. Program bu anahtarı 25 dakika kullanır, sonra yeniden giriş yapar.
+4. Rapor sorguları, okundu kapatma ve bildirimler bu anahtarla gider. Anahtar süresi dolarsa (`106`) program bir kez yeniden giriş yapar. Şifre hatasında (`105`) durur.
+5. SGK her sorguda en çok 100 rapor döndürür. Okunan raporlar SGK'da kapatılınca sonraki sorgu yeni raporları getirir ([6. bölüm](#raporlar)).
 
 ## 2. Yalnız gereken programları kurun
 

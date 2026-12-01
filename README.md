@@ -14,7 +14,8 @@ Copy the `ZCHE_VIZITE_CORE` include into SE38, followed by `ZCHE_VIZITE_SETUP` a
 
 | Your goal | Guide |
 |---|---|
-| Prepare the Vizite account and SAP connection | [Set up the connection](WALKTHROUGH.md#kurulum) |
+| Find out where the SGK user code and password come from | [Get the SGK credentials](WALKTHROUGH.md#kurulum) |
+| Install and connect SAP | [Install the programs](WALKTHROUGH.md#2-install-the-programs-you-need) |
 | List open, ID-specific, or approved reports | [List reports](WALKTHROUGH.md#raporlar) |
 | Turn a report into an SAP HR absence | [Write to SAP HR](WALKTHROUGH.md#sap-hr) |
 | Send or cancel an employer notification | [Employer notifications](WALKTHROUGH.md#bildirim) |
