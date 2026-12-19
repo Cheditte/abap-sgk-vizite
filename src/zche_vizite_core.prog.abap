@@ -93,8 +93,7 @@ INTERFACE LIF_VIZITE.
            PASSWORD  TYPE STRING,
          END OF TY_CREDENTIALS.
 
-  " Bir rapor; RaporBean, RaporAramaTarihleBean ve
-  " OnayliRaporlarTarihleBean alanlarinin birlesimi
+  " Fields from open and approved report responses
   TYPES: BEGIN OF TY_REPORT,
            TCKN          TYPE STRING,
            AD            TYPE STRING,
@@ -1889,7 +1888,9 @@ CLASS LCL_VIZITE_CLIENT DEFINITION FINAL.
 
   PUBLIC SECTION.
 
-    DATA: MV_LOGINS TYPE I READ-ONLY.
+    " Raw row limit of the latest date search, before local filtering
+    DATA: MV_LOGINS    TYPE I READ-ONLY,
+          MV_LIMIT_HIT TYPE ABAP_BOOL READ-ONLY.
 
     METHODS CONSTRUCTOR
       IMPORTING
@@ -1901,13 +1902,7 @@ CLASS LCL_VIZITE_CLIENT DEFINITION FINAL.
     METHODS SEARCH_BY_DATE
       IMPORTING
         !IV_DATE          TYPE D
-      RETURNING
-        VALUE(RT_REPORTS) TYPE LIF_VIZITE=>TY_REPORTS
-      RAISING
-        LCX_VIZITE .
-    METHODS SEARCH_BY_TCKN
-      IMPORTING
-        !IV_TCKN          TYPE CSEQUENCE
+        !IV_TCKN          TYPE CSEQUENCE OPTIONAL
       RETURNING
         VALUE(RT_REPORTS) TYPE LIF_VIZITE=>TY_REPORTS
       RAISING
@@ -2092,7 +2087,44 @@ CLASS LCL_VIZITE_CLIENT IMPLEMENTATION.
     DATA: LT_FIELDS TYPE LIF_VIZITE=>TY_FIELDS,
           LT_ROWS   TYPE LIF_VIZITE=>TY_ROWS.
 
-    DATA: LV_DATE TYPE STRING.
+    DATA: LV_DATE TYPE STRING,
+          LV_YES  TYPE ABAP_BOOL,
+          LV_TCKN TYPE STRING.
+
+    CLEAR MV_LIMIT_HIT.
+
+    CALL FUNCTION 'DATE_CHECK_PLAUSIBILITY'
+      EXPORTING
+        DATE                      = IV_DATE
+      EXCEPTIONS
+        PLAUSIBILITY_CHECK_FAILED = 1
+        OTHERS                    = 2.
+
+    IF SY-SUBRC NE 0 OR IV_DATE IS INITIAL.
+
+      RAISE EXCEPTION TYPE LCX_VIZITE
+        EXPORTING
+          CODE = LIF_VIZITE=>CODE-BAD_INPUT
+          TEXT = `Geçerli bir poliklinik kesim tarihi girin`.
+
+    ENDIF.
+
+    IF IV_TCKN IS SUPPLIED.
+
+      LV_YES = LCL_VIZITE_UTIL=>IS_VALID_TCKN( IV_TCKN ).
+
+      IF LV_YES EQ ABAP_FALSE.
+
+        RAISE EXCEPTION TYPE LCX_VIZITE
+          EXPORTING
+            CODE = LIF_VIZITE=>CODE-BAD_INPUT
+            TEXT = `Geçerli bir TC kimlik numarası değil`.
+
+      ENDIF.
+
+      LV_TCKN = IV_TCKN.
+
+    ENDIF.
 
     LV_DATE = LCL_VIZITE_UTIL=>TO_SGK_DATE( IV_DATE ).
 
@@ -2102,22 +2134,20 @@ CLASS LCL_VIZITE_CLIENT IMPLEMENTATION.
 
     LT_ROWS = READ_ROWS( IV_METHOD = 'raporAramaTarihile'
                          IT_FIELDS = LT_FIELDS ).
+
+    IF LINES( LT_ROWS ) GE LIF_VIZITE=>MAX_ROWS.
+
+      MV_LIMIT_HIT = ABAP_TRUE.
+
+    ENDIF.
+
     RT_REPORTS = TO_REPORTS( LT_ROWS ).
 
-  ENDMETHOD.
+    IF IV_TCKN IS SUPPLIED.
 
-  METHOD SEARCH_BY_TCKN.
+      DELETE RT_REPORTS WHERE TCKN NE LV_TCKN.
 
-    DATA: LT_FIELDS TYPE LIF_VIZITE=>TY_FIELDS,
-          LT_ROWS   TYPE LIF_VIZITE=>TY_ROWS.
-
-    ADD( EXPORTING IV_NAME   = 'tckNo'
-                   IV_VALUE  = IV_TCKN
-         CHANGING  CT_FIELDS = LT_FIELDS ).
-
-    LT_ROWS = READ_ROWS( IV_METHOD = 'raporAramaKimlikNo'
-                         IT_FIELDS = LT_FIELDS ).
-    RT_REPORTS = TO_REPORTS( LT_ROWS ).
+    ENDIF.
 
   ENDMETHOD.
 
@@ -3089,7 +3119,7 @@ CLASS LTH_VIZITE IMPLEMENTATION.
 
     CONCATENATE LV_OPEN
                 '<TCKIMLIKNO>10000000146</TCKIMLIKNO>'
-                '<AD>AYSE</AD><SOYAD>DENEME</SOYAD>'
+                '<SIGORTALIADSOYAD>AYSE DENEME</SIGORTALIADSOYAD>'
                 '<MEDULARAPORID>900000000000000001</MEDULARAPORID>'
                 '<POLIKLINIKTAR>03.11.2026</POLIKLINIKTAR>'
                 '<ABASTAR>03.11.2026</ABASTAR>'
@@ -3104,7 +3134,7 @@ CLASS LTH_VIZITE IMPLEMENTATION.
 
     CONCATENATE LV_OPEN
                 '<TCKIMLIKNO>22222222220</TCKIMLIKNO>'
-                '<AD>ALI</AD><SOYAD>ORNEK</SOYAD>'
+                '<SIGORTALIADSOYAD>ALI ORNEK</SIGORTALIADSOYAD>'
                 '<MEDULARAPORID>900000000000000002</MEDULARAPORID>'
                 '<POLIKLINIKTAR>2026-11-10T00:00:00+03:00'
                 '</POLIKLINIKTAR>'
@@ -3115,7 +3145,8 @@ CLASS LTH_VIZITE IMPLEMENTATION.
                 INTO LV_ROW.
     CONCATENATE LV_ROWS LV_ROW INTO LV_ROWS.
 
-    CONCATENATE '<raporBeanArray>' LV_ROWS '</raporBeanArray>'
+    CONCATENATE '<raporAramaTarihileBeanArray>' LV_ROWS
+                '</raporAramaTarihileBeanArray>'
                 '<sonucAciklama>Başarılı</sonucAciklama>'
                 '<sonucKod>0</sonucKod>'
                 INTO LV_INNER.
@@ -3483,7 +3514,7 @@ CLASS LTC_SOAP IMPLEMENTATION.
           LV_LINES TYPE I.
 
     LV_XML = LTH_VIZITE=>TWO_REPORTS(
-               IV_METHOD = 'raporAramaKimlikNo' ).
+               IV_METHOD = 'raporAramaTarihile' ).
 
     CALL METHOD LCL_VIZITE_SOAP=>PARSE
       EXPORTING
@@ -3561,13 +3592,15 @@ CLASS LTC_SOAP IMPLEMENTATION.
           LV_LINES TYPE I.
 
     " item sarmalayicisi olmadan tekrar eden dizi ogesi
-    CONCATENATE '<raporBeanArray><TCKIMLIKNO>10000000146</TCKIMLIKNO>'
-                '<VAKA>3</VAKA></raporBeanArray>'
-                '<raporBeanArray><TCKIMLIKNO>22222222220</TCKIMLIKNO>'
-                '<VAKA>1</VAKA></raporBeanArray>'
+    CONCATENATE '<raporAramaTarihileBeanArray>'
+                '<TCKIMLIKNO>10000000146</TCKIMLIKNO>'
+                '<VAKA>3</VAKA></raporAramaTarihileBeanArray>'
+                '<raporAramaTarihileBeanArray>'
+                '<TCKIMLIKNO>22222222220</TCKIMLIKNO>'
+                '<VAKA>1</VAKA></raporAramaTarihileBeanArray>'
                 '<sonucKod>0</sonucKod>'
                 INTO LV_XML.
-    LV_XML = LTH_VIZITE=>ENVELOPE( IV_METHOD = 'raporAramaKimlikNo'
+    LV_XML = LTH_VIZITE=>ENVELOPE( IV_METHOD = 'raporAramaTarihile'
                                    IV_INNER  = LV_XML ).
 
     CALL METHOD LCL_VIZITE_SOAP=>PARSE
@@ -3590,16 +3623,17 @@ CLASS LTC_SOAP IMPLEMENTATION.
           LV_LINES TYPE I.
 
     " WSDL: dizi ogeleri nillable; bos oge satir sayilmaz
-    CONCATENATE '<raporBeanArray>'
-                '<RaporBean xsi:nil="true"/>'
-                '<RaporBean><TCKIMLIKNO>10000000146</TCKIMLIKNO>'
-                '<VAKA>3</VAKA></RaporBean>'
-                '</raporBeanArray>'
+    CONCATENATE '<raporAramaTarihileBeanArray>'
+                '<RaporAramaTarihileBean xsi:nil="true"/>'
+                '<RaporAramaTarihileBean>'
+                '<TCKIMLIKNO>10000000146</TCKIMLIKNO>'
+                '<VAKA>3</VAKA></RaporAramaTarihileBean>'
+                '</raporAramaTarihileBeanArray>'
                 '<tarihSorguBean><TarihSorguBean xsi:nil="true"/>'
                 '</tarihSorguBean>'
                 '<sonucKod>0</sonucKod>'
                 INTO LV_XML.
-    LV_XML = LTH_VIZITE=>ENVELOPE( IV_METHOD = 'raporAramaKimlikNo'
+    LV_XML = LTH_VIZITE=>ENVELOPE( IV_METHOD = 'raporAramaTarihile'
                                    IV_INNER  = LV_XML ).
 
     CALL METHOD LCL_VIZITE_SOAP=>PARSE
@@ -3737,6 +3771,9 @@ CLASS LTC_CLIENT DEFINITION FINAL FOR TESTING.
 
     METHODS SETUP.
     METHODS ONE_LOGIN_TWO_CALLS FOR TESTING RAISING LCX_VIZITE.
+    METHODS FILTER_MISS_AND_LIMIT FOR TESTING RAISING LCX_VIZITE.
+    METHODS INVALID_SEARCH_INPUT FOR TESTING.
+    METHODS QUOTA_ERRORS_NO_RETRY FOR TESTING.
     METHODS EXPIRED_TOKEN_ONCE FOR TESTING RAISING LCX_VIZITE.
     METHODS EXPIRED_TOKEN_TWICE FOR TESTING.
     METHODS WRONG_PASSWORD FOR TESTING.
@@ -3794,25 +3831,43 @@ CLASS LTC_CLIENT IMPLEMENTATION.
 
     DATA: LT_REPORTS TYPE LIF_VIZITE=>TY_REPORTS.
 
-    DATA: LV_XML   TYPE STRING,
-          LV_LINES TYPE I,
-          LV_BODY  TYPE STRING.
+    DATA: LS_REPORT TYPE LIF_VIZITE=>TY_REPORT.
+
+    DATA: LV_XML    TYPE STRING,
+          LV_LINES  TYPE I,
+          LV_BODY   TYPE STRING,
+          LV_ACTION TYPE STRING.
 
     LV_XML = LTH_VIZITE=>LOGIN_OK( ).
     REPLY( LV_XML ).
     LV_XML = LTH_VIZITE=>TWO_REPORTS(
                IV_METHOD = 'raporAramaTarihile' ).
     REPLY( LV_XML ).
-    LV_XML = LTH_VIZITE=>TWO_REPORTS(
-               IV_METHOD = 'raporAramaKimlikNo' ).
+    REPLACE '22222222220' IN LV_XML WITH '10000005646'.
     REPLY( LV_XML ).
 
     LT_REPORTS = MO_CUT->SEARCH_BY_DATE( '20261201' ).
-    LT_REPORTS = MO_CUT->SEARCH_BY_TCKN( '10000000146' ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LINES( LT_REPORTS )
+                                    EXP = 2 ).
+
+    LT_REPORTS = MO_CUT->SEARCH_BY_DATE(
+                   IV_DATE = '20261201'
+                   IV_TCKN = '10000000146' ).
 
     LV_LINES = LINES( LT_REPORTS ).
     CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_LINES
-                                    EXP = 2 ).
+                                    EXP = 1 ).
+
+    CLEAR LS_REPORT.
+
+    READ TABLE LT_REPORTS
+         INTO LS_REPORT
+         INDEX 1.
+
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LS_REPORT-TCKN
+                                    EXP = `10000000146` ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LS_REPORT-MEDULA_ID
+                                    EXP = `900000000000000001` ).
     CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = MO_CUT->MV_LOGINS
                                     EXP = 1 ).
 
@@ -3826,11 +3881,182 @@ CLASS LTC_CLIENT IMPLEMENTATION.
       ACT = LV_BODY
       EXP = '*<wsToken>T-1</wsToken><tarih>01.12.2026</tarih>*' ).
 
+    LV_BODY = BODY( 3 ).
+    READ TABLE MO_DOUBLE->MT_ACTIONS
+         INTO LV_ACTION
+         INDEX 3.
+
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_ACTION
+                                    EXP = `raporAramaTarihile` ).
+    CL_AUNIT_ASSERT=>ASSERT_CHAR_CP(
+      ACT = LV_BODY
+      EXP = '*<wsToken>T-1</wsToken><tarih>01.12.2026</tarih>*' ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS(
+      ACT = LINES( MO_DOUBLE->MT_ACTIONS )
+      EXP = 3 ).
+
+    IF LV_BODY CS 'tckNo' OR LV_BODY CS '10000000146'.
+
+      CL_AUNIT_ASSERT=>FAIL( MSG = 'local ID sent to SGK' ).
+
+    ENDIF.
+
     IF LV_BODY CS 'gizli'.
 
       CL_AUNIT_ASSERT=>FAIL( MSG = 'password sent twice' ).
 
     ENDIF.
+
+  ENDMETHOD.
+
+  METHOD FILTER_MISS_AND_LIMIT.
+
+    DATA: LT_REPORTS TYPE LIF_VIZITE=>TY_REPORTS.
+
+    DATA: LV_XML   TYPE STRING,
+          LV_INNER TYPE STRING,
+          LV_ROWS  TYPE STRING,
+          LV_ROW   TYPE STRING.
+
+    LV_XML = LTH_VIZITE=>LOGIN_OK( ).
+    REPLY( LV_XML ).
+
+    CONCATENATE '<RaporAramaTarihileBean>'
+                '<TCKIMLIKNO>10000005646</TCKIMLIKNO>'
+                '<MEDULARAPORID>900000000000000002</MEDULARAPORID>'
+                '</RaporAramaTarihileBean>' INTO LV_ROW.
+
+    DO 99 TIMES.
+
+      CONCATENATE LV_ROWS LV_ROW INTO LV_ROWS.
+
+    ENDDO.
+
+    CONCATENATE '<raporAramaTarihileBeanArray>' LV_ROWS LV_ROW
+                '</raporAramaTarihileBeanArray>'
+                '<sonucKod>0</sonucKod>' INTO LV_INNER.
+    LV_XML = LTH_VIZITE=>ENVELOPE( IV_METHOD = 'raporAramaTarihile'
+                                   IV_INNER  = LV_INNER ).
+    REPLY( LV_XML ).
+
+    CONCATENATE '<raporAramaTarihileBeanArray>' LV_ROWS
+                '</raporAramaTarihileBeanArray>'
+                '<sonucKod>0</sonucKod>' INTO LV_INNER.
+    LV_XML = LTH_VIZITE=>ENVELOPE( IV_METHOD = 'raporAramaTarihile'
+                                   IV_INNER  = LV_INNER ).
+    REPLY( LV_XML ).
+
+    LT_REPORTS = MO_CUT->SEARCH_BY_DATE( IV_DATE = '20261201'
+                                         IV_TCKN = '10000000146' ).
+
+    CL_AUNIT_ASSERT=>ASSERT_INITIAL( LT_REPORTS ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = MO_CUT->MV_LIMIT_HIT
+                                    EXP = ABAP_TRUE ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS(
+      ACT = LINES( MO_DOUBLE->MT_ACTIONS )
+      EXP = 2 ).
+
+    LT_REPORTS = MO_CUT->SEARCH_BY_DATE( '20261201' ).
+
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LINES( LT_REPORTS )
+                                    EXP = 99 ).
+    CL_AUNIT_ASSERT=>ASSERT_INITIAL( MO_CUT->MV_LIMIT_HIT ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS(
+      ACT = LINES( MO_DOUBLE->MT_ACTIONS )
+      EXP = 3 ).
+
+  ENDMETHOD.
+
+  METHOD INVALID_SEARCH_INPUT.
+
+    DATA: LO_ERROR TYPE REF TO LCX_VIZITE.
+
+    DATA: LV_DATE TYPE D,
+          LV_TCKN TYPE STRING.
+
+    DO 4 TIMES.
+
+      LV_DATE = '20261201'.
+      LV_TCKN = '10000000146'.
+
+      CASE SY-INDEX.
+
+        WHEN 1.
+          CLEAR LV_DATE.
+        WHEN 2.
+          LV_DATE = '20260230'.
+        WHEN 3.
+          CLEAR LV_TCKN.
+        WHEN 4.
+          LV_TCKN = '10000000147'.
+
+      ENDCASE.
+
+      TRY.
+
+          MO_CUT->SEARCH_BY_DATE( IV_DATE = LV_DATE
+                                  IV_TCKN = LV_TCKN ).
+          CL_AUNIT_ASSERT=>FAIL( MSG = 'invalid input accepted' ).
+
+        CATCH LCX_VIZITE INTO LO_ERROR.
+
+          CL_AUNIT_ASSERT=>ASSERT_EQUALS(
+            ACT = LO_ERROR->CODE
+            EXP = LIF_VIZITE=>CODE-BAD_INPUT ).
+
+      ENDTRY.
+
+    ENDDO.
+
+    CL_AUNIT_ASSERT=>ASSERT_INITIAL( MO_DOUBLE->MT_ACTIONS ).
+    CL_AUNIT_ASSERT=>ASSERT_INITIAL( MO_CUT->MV_LOGINS ).
+
+  ENDMETHOD.
+
+  METHOD QUOTA_ERRORS_NO_RETRY.
+
+    DATA: LO_ERROR TYPE REF TO LCX_VIZITE.
+
+    DATA: LV_XML   TYPE STRING,
+          LV_CODE  TYPE STRING,
+          LV_CALLS TYPE I.
+
+    LV_XML = LTH_VIZITE=>LOGIN_OK( ).
+    REPLY( LV_XML ).
+
+    DO 2 TIMES.
+
+      LV_CALLS = SY-INDEX + 1.
+      LV_CODE = '1010'.
+
+      IF SY-INDEX EQ 2.
+
+        LV_CODE = '1011'.
+
+      ENDIF.
+
+      LV_XML = LTH_VIZITE=>ANSWER( IV_METHOD = 'raporAramaTarihile'
+                                   IV_CODE   = LV_CODE ).
+      REPLY( LV_XML ).
+
+      TRY.
+
+          MO_CUT->SEARCH_BY_DATE( IV_DATE = '20261201'
+                                  IV_TCKN = '10000000146' ).
+          CL_AUNIT_ASSERT=>FAIL( MSG = 'quota error swallowed' ).
+
+        CATCH LCX_VIZITE INTO LO_ERROR.
+
+          CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LO_ERROR->CODE
+                                          EXP = LV_CODE ).
+
+      ENDTRY.
+
+      CL_AUNIT_ASSERT=>ASSERT_EQUALS(
+        ACT = LINES( MO_DOUBLE->MT_ACTIONS )
+        EXP = LV_CALLS ).
+
+    ENDDO.
 
   ENDMETHOD.
 
@@ -3933,7 +4159,8 @@ CLASS LTC_CLIENT IMPLEMENTATION.
     " ikinci deneme SGK'ya hic gitmez
     TRY.
 
-        MO_CUT->SEARCH_BY_TCKN( '10000000146' ).
+        MO_CUT->SEARCH_BY_DATE( IV_DATE = '20261201'
+                            IV_TCKN = '10000000146' ).
         CL_AUNIT_ASSERT=>FAIL( MSG = 'no error' ).
 
       CATCH LCX_VIZITE INTO LO_ERROR.
@@ -3957,11 +4184,12 @@ CLASS LTC_CLIENT IMPLEMENTATION.
 
     LV_XML = LTH_VIZITE=>LOGIN_OK( ).
     REPLY( LV_XML ).
-    LV_XML = LTH_VIZITE=>ANSWER( IV_METHOD = 'raporAramaKimlikNo'
-                                 IV_CODE   = '505' ).
+    LV_XML = LTH_VIZITE=>ANSWER( IV_METHOD = 'raporAramaTarihile'
+                                 IV_CODE   = '503' ).
     REPLY( LV_XML ).
 
-    LT_REPORTS = MO_CUT->SEARCH_BY_TCKN( '10000000146' ).
+    LT_REPORTS = MO_CUT->SEARCH_BY_DATE( IV_DATE = '20261201'
+                                         IV_TCKN = '10000000146' ).
 
     CL_AUNIT_ASSERT=>ASSERT_INITIAL( LT_REPORTS ).
 
@@ -3975,22 +4203,23 @@ CLASS LTC_CLIENT IMPLEMENTATION.
 
     LV_XML = LTH_VIZITE=>LOGIN_OK( ).
     REPLY( LV_XML ).
-    LV_XML = LTH_VIZITE=>ANSWER( IV_METHOD  = 'raporAramaKimlikNo'
-                                 IV_CODE    = '910'
-                                 IV_MESSAGE = 'çalışmıyor' ).
+    LV_XML = LTH_VIZITE=>ANSWER( IV_METHOD  = 'raporAramaTarihile'
+                                 IV_CODE    = '303'
+                                 IV_MESSAGE = 'Tarih hatalı' ).
     REPLY( LV_XML ).
 
     TRY.
 
-        MO_CUT->SEARCH_BY_TCKN( '10000000146' ).
+        MO_CUT->SEARCH_BY_DATE( IV_DATE = '20261201'
+                            IV_TCKN = '10000000146' ).
         CL_AUNIT_ASSERT=>FAIL( MSG = 'no error' ).
 
       CATCH LCX_VIZITE INTO LO_ERROR.
 
         CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LO_ERROR->CODE
-                                        EXP = `910` ).
+                                        EXP = `303` ).
         CL_AUNIT_ASSERT=>ASSERT_CHAR_CP( ACT = LO_ERROR->TEXT
-                                         EXP = '*910*çalışmıyor*' ).
+                                         EXP = '*303*Tarih hatalı*' ).
 
     ENDTRY.
 
@@ -4132,11 +4361,12 @@ CLASS LTC_CLIENT IMPLEMENTATION.
 
     LV_XML = LTH_VIZITE=>LOGIN_OK( ).
     REPLY( LV_XML ).
-    LV_XML = LTH_VIZITE=>ANSWER( IV_METHOD = 'raporAramaKimlikNo'
-                                 IV_CODE   = '505' ).
+    LV_XML = LTH_VIZITE=>ANSWER( IV_METHOD = 'raporAramaTarihile'
+                                 IV_CODE   = '503' ).
     REPLY( LV_XML ).
 
-    MO_CUT->SEARCH_BY_TCKN( '10000000146' ).
+    MO_CUT->SEARCH_BY_DATE( IV_DATE = '20261201'
+                            IV_TCKN = '10000000146' ).
 
     LV_BODY = BODY( 1 ).
     CL_AUNIT_ASSERT=>ASSERT_CHAR_CP(

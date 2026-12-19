@@ -118,6 +118,12 @@ CLASS LCL_VIZITE_ONAY DEFINITION FINAL.
                  ERROR   TYPE C LENGTH 10 VALUE 'HATA',
                END OF STATUS.
 
+    CLASS-METHODS CHECK_IDS
+      IMPORTING
+        !IT_IDS        TYPE TY_IDS
+        !IV_MAX        TYPE I
+      RETURNING
+        VALUE(RV_TEXT) TYPE STRING .
     CLASS-METHODS PICK
       IMPORTING
         !IT_REPORTS TYPE LIF_VIZITE=>TY_REPORTS
@@ -195,6 +201,62 @@ ENDCLASS.
 
 CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
+  METHOD CHECK_IDS.
+
+    DATA: LS_ID LIKE LINE OF IT_IDS.
+
+    DATA: LV_ID    TYPE STRING,
+          LV_LINES TYPE STRING.
+
+    IF IT_IDS IS INITIAL.
+
+      RV_TEXT = `Rapor id'lerini tek tek girin`.
+      RETURN.
+
+    ENDIF.
+
+    IF IV_MAX LT 1 OR IV_MAX GT 50.
+
+      RV_TEXT = `P_MAX: 1-50`.
+      RETURN.
+
+    ENDIF.
+
+    LOOP AT IT_IDS INTO LS_ID.
+
+      LV_ID = LS_ID-LOW.
+
+      IF LS_ID-SIGN NE 'I' OR LS_ID-OPTION NE 'EQ'
+         OR LS_ID-HIGH IS NOT INITIAL
+         OR LV_ID IS INITIAL OR LV_ID CN '0123456789'.
+
+        RV_TEXT = `Rapor id'lerini tek tek girin, aralık olmaz`.
+        RETURN.
+
+      ENDIF.
+
+      IF STRLEN( LV_ID ) GT 18.
+
+        RV_TEXT = `Rapor numarası en fazla 18 haneli olabilir`.
+        RETURN.
+
+      ENDIF.
+
+      CLEAR: LS_ID.
+
+    ENDLOOP.
+
+    IF LINES( IT_IDS ) GT IV_MAX.
+
+      LV_LINES = IV_MAX.
+      CONDENSE LV_LINES.
+      RV_TEXT = `Bir çalıştırmada izin verilenden çok rapor (&1)`.
+      REPLACE '&1' IN RV_TEXT WITH LV_LINES.
+
+    ENDIF.
+
+  ENDMETHOD.
+
   METHOD PICK.
 
     DATA: LT_IDS TYPE TY_IDS.
@@ -203,24 +265,26 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
           LS_ID     LIKE LINE OF LT_IDS.
 
     DATA: LV_ID      TYPE CHAR20,
-          LV_MISSING TYPE STRING,
-          LV_LINES   TYPE STRING.
+          LV_MISSING TYPE STRING.
 
     CLEAR: ET_REPORTS, EV_ERROR.
 
-    " ayni id iki kez girilse de bir kez
+    " Each report ID is selected once.
     LT_IDS = IT_IDS.
-    SORT LT_IDS BY SIGN OPTION LOW.
-    DELETE ADJACENT DUPLICATES FROM LT_IDS COMPARING SIGN OPTION LOW.
+    SORT LT_IDS BY SIGN OPTION LOW HIGH.
+    DELETE ADJACENT DUPLICATES FROM LT_IDS
+           COMPARING SIGN OPTION LOW HIGH.
+
+    EV_ERROR = CHECK_IDS( IT_IDS = LT_IDS
+                          IV_MAX = IV_MAX ).
+
+    IF EV_ERROR IS NOT INITIAL.
+
+      RETURN.
+
+    ENDIF.
 
     LOOP AT LT_IDS INTO LS_ID.
-
-      IF LS_ID-SIGN NE 'I' OR LS_ID-OPTION NE 'EQ'.
-
-        EV_ERROR = `Rapor id'lerini tek tek girin, aralık olmaz`.
-        RETURN.
-
-      ENDIF.
 
       CLEAR LS_REPORT.
 
@@ -246,19 +310,8 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
     IF LV_MISSING IS NOT INITIAL.
 
-      EV_ERROR = `SGK listesinde yok:`.
+      EV_ERROR = `Seçilen sonuçlarda yok:`.
       CONCATENATE EV_ERROR LV_MISSING INTO EV_ERROR.
-      CLEAR ET_REPORTS.
-      RETURN.
-
-    ENDIF.
-
-    IF LINES( ET_REPORTS ) GT IV_MAX.
-
-      LV_LINES = IV_MAX.
-      CONDENSE LV_LINES.
-      EV_ERROR = `Bir çalıştırmada izin verilenden çok rapor (&1)`.
-      REPLACE '&1' IN EV_ERROR WITH LV_LINES.
       CLEAR ET_REPORTS.
 
     ENDIF.
@@ -834,6 +887,7 @@ FORM MAIN.
     LS_ID-SIGN = LS_MED-SIGN.
     LS_ID-OPTION = LS_MED-OPTION.
     LS_ID-LOW = LS_MED-LOW.
+    LS_ID-HIGH = LS_MED-HIGH.
     CONDENSE LS_ID-LOW NO-GAPS.
     APPEND LS_ID TO LT_IDS.
 
@@ -842,6 +896,28 @@ FORM MAIN.
   ENDLOOP.
 
   CLEAR: LS_MED, LS_ID.
+
+  SORT LT_IDS BY SIGN OPTION LOW HIGH.
+  DELETE ADJACENT DUPLICATES FROM LT_IDS
+         COMPARING SIGN OPTION LOW HIGH.
+
+  LV_TEXT = LCL_VIZITE_ONAY=>CHECK_IDS( IT_IDS = LT_IDS
+                                       IV_MAX = P_MAX ).
+
+  IF LV_TEXT IS NOT INITIAL.
+
+    MESSAGE LV_TEXT TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+
+  ENDIF.
+
+  IF R_ONAY EQ ABAP_TRUE AND P_NIT NE '0' AND P_NIT NE '1'.
+
+    LV_TEXT = `"Çalışmadı" ya da "çalıştı" seçin`.
+    MESSAGE LV_TEXT TYPE 'S' DISPLAY LIKE 'E'.
+    RETURN.
+
+  ENDIF.
 
   TRY.
 
@@ -853,7 +929,9 @@ FORM MAIN.
       ELSEIF P_TCKN IS NOT INITIAL.
 
         LV_TCKN = P_TCKN.
-        LT_ALL = LO_CLIENT->SEARCH_BY_TCKN( LV_TCKN ).
+        LT_ALL = LO_CLIENT->SEARCH_BY_DATE(
+                   IV_DATE = P_CUT
+                   IV_TCKN = LV_TCKN ).
 
       ELSE.
 
@@ -868,6 +946,13 @@ FORM MAIN.
       RETURN.
 
   ENDTRY.
+
+  IF LO_CLIENT->MV_LIMIT_HIT EQ ABAP_TRUE.
+
+    LV_TEXT = `SGK ilk 100 açık raporu döndürdü; liste eksik olabilir`.
+    MESSAGE LV_TEXT TYPE 'I'.
+
+  ENDIF.
 
   CALL METHOD LCL_VIZITE_ONAY=>PICK
     EXPORTING
@@ -1295,7 +1380,7 @@ FORM CHECK_SCREEN.
 
   ENDIF.
 
-  IF R_IPTL EQ ABAP_FALSE AND P_TCKN IS INITIAL AND P_CUT IS INITIAL.
+  IF R_IPTL EQ ABAP_FALSE AND P_CUT IS INITIAL.
 
     MESSAGE E055(00).
 
@@ -1350,9 +1435,9 @@ FORM SET_TEXTS.
              CHANGING LT_TEXTS,
     'S_MED' 'S' 'Rapor id (tek tek)'
             CHANGING LT_TEXTS,
-    'P_TCKN' 'P' 'TC ile bul'
+    'P_TCKN' 'P' 'Yerel TC filtresi (isteğe bağlı)'
              CHANGING LT_TEXTS,
-    'P_CUT' 'P' 'Yoksa: poliklinik şundan önce' CHANGING LT_TEXTS,
+    'P_CUT' 'P' 'Poliklinik tarihi şundan önce' CHANGING LT_TEXTS,
     'P_AFROM' 'P' 'Onay tarihi başlangıç'
               CHANGING LT_TEXTS,
     'P_ATO' 'P' 'Onay tarihi bitiş' CHANGING LT_TEXTS,
@@ -1422,6 +1507,7 @@ CLASS LTC_ONAY DEFINITION FINAL FOR TESTING.
     METHODS QUESTION_IS_MASKED FOR TESTING.
     METHODS BLOCKS_LIVE_IN_JOB FOR TESTING.
     METHODS PICKS_LISTED_ONLY FOR TESTING.
+    METHODS FILTERED_PICK FOR TESTING RAISING LCX_VIZITE.
     METHODS LAST_NOTICE_ID FOR TESTING.
     METHODS TEST_RUN_WRITES_NOTHING FOR TESTING.
     METHODS CANCEL_READS_NOTICE_ID FOR TESTING.
@@ -1661,6 +1747,31 @@ CLASS LTC_ONAY IMPLEMENTATION.
     DATA: LV_ERROR TYPE STRING,
           LV_LINES TYPE I.
 
+    LV_ERROR = LCL_VIZITE_ONAY=>CHECK_IDS( IT_IDS = LT_IDS
+                                          IV_MAX = 10 ).
+    CL_AUNIT_ASSERT=>ASSERT_CHAR_CP( ACT = LV_ERROR
+                                     EXP = '*Rapor id*' ).
+
+    LS_ID-SIGN = 'I'.
+    LS_ID-OPTION = 'EQ'.
+    LS_ID-LOW = 'INVALID'.
+    APPEND LS_ID TO LT_IDS.
+
+    LV_ERROR = LCL_VIZITE_ONAY=>CHECK_IDS( IT_IDS = LT_IDS
+                                          IV_MAX = 10 ).
+    CL_AUNIT_ASSERT=>ASSERT_CHAR_CP( ACT = LV_ERROR
+                                     EXP = '*Rapor id*' ).
+
+    CLEAR LT_IDS.
+    LS_ID-LOW = '9000000000000000001'.
+    APPEND LS_ID TO LT_IDS.
+    LV_ERROR = LCL_VIZITE_ONAY=>CHECK_IDS( IT_IDS = LT_IDS
+                                          IV_MAX = 10 ).
+    CL_AUNIT_ASSERT=>ASSERT_CHAR_CP( ACT = LV_ERROR
+                                     EXP = '*18*' ).
+
+    CLEAR: LT_IDS, LS_ID.
+
     LS_REPORT = REPORT( ).
     APPEND LS_REPORT TO LT_ALL.
     LS_REPORT-MEDULA_ID = '900000000000000002'.
@@ -1763,6 +1874,60 @@ CLASS LTC_ONAY IMPLEMENTATION.
     ENDIF.
 
     CL_AUNIT_ASSERT=>ASSERT_INITIAL( LT_REPORTS ).
+
+  ENDMETHOD.
+
+  METHOD FILTERED_PICK.
+
+    DATA: LO_DOUBLE TYPE REF TO LTD_VIZITE_BACKEND,
+          LO_CLIENT TYPE REF TO LCL_VIZITE_CLIENT.
+
+    DATA: LT_ALL     TYPE LIF_VIZITE=>TY_REPORTS,
+          LT_REPORTS TYPE LIF_VIZITE=>TY_REPORTS,
+          LT_IDS     TYPE LCL_VIZITE_ONAY=>TY_IDS.
+
+    DATA: LS_ID LIKE LINE OF LT_IDS.
+
+    DATA: LV_XML   TYPE STRING,
+          LV_ERROR TYPE STRING.
+
+    CREATE OBJECT LO_DOUBLE.
+    CREATE OBJECT LO_CLIENT
+      EXPORTING
+        IO_BACKEND         = LO_DOUBLE
+        IV_DESTINATION     = 'ZCHE_VIZITE'
+        IV_KEY_DESTINATION = 'ZCHE_VIZITE_KEY'.
+
+    LV_XML = LTH_VIZITE=>LOGIN_OK( ).
+    APPEND LV_XML TO LO_DOUBLE->MT_REPLIES.
+    LV_XML = LTH_VIZITE=>TWO_REPORTS(
+               IV_METHOD = 'raporAramaTarihile' ).
+    APPEND LV_XML TO LO_DOUBLE->MT_REPLIES.
+
+    LT_ALL = LO_CLIENT->SEARCH_BY_DATE( IV_DATE = '20261201'
+                                        IV_TCKN = '10000000146' ).
+
+    LS_ID-SIGN = 'I'.
+    LS_ID-OPTION = 'EQ'.
+    LS_ID-LOW = '900000000000000002'.
+    APPEND LS_ID TO LT_IDS.
+
+    CALL METHOD LCL_VIZITE_ONAY=>PICK
+      EXPORTING
+        IT_REPORTS = LT_ALL
+        IT_IDS     = LT_IDS
+        IV_MAX     = 10
+      IMPORTING
+        ET_REPORTS = LT_REPORTS
+        EV_ERROR   = LV_ERROR.
+
+    CL_AUNIT_ASSERT=>ASSERT_CHAR_CP(
+      ACT = LV_ERROR
+      EXP = 'Seçilen sonuçlarda yok*900000000000000002*' ).
+    CL_AUNIT_ASSERT=>ASSERT_INITIAL( LT_REPORTS ).
+    CL_AUNIT_ASSERT=>ASSERT_EQUALS(
+      ACT = LINES( LO_DOUBLE->MT_ACTIONS )
+      EXP = 2 ).
 
   ENDMETHOD.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Remove SGK's retired direct national-ID report search. List and Notification use a clinic cutoff and an exact local national-ID filter on open reports. The List variant option `R_TCKN` remains available.
+- Require a valid cutoff and validate any supplied ID before login. Warn when SGK returns 100 open reports, including when the local filter returns no match. Propagate quota errors without additional searches. See the [SGK guide](https://e.sgk.gov.tr/Download/DownloadFile?d=bf271de4-fea9-4557-a460-957858589cf9&f=14efb1dd-412f-4571-bfa1-3bcdacf999b5.pdf).
+- Update the installation and operating guides for the limited search and coordinated activation of the shared include and both changed reports.
+
 ## 0.1.1 - 2026-12-02
 
 - Setup separates the **workplace name** (SAP-side label, used in SM59 and TVARVC names) from the **SGK workplace code**. Two SGK workplace files with the same code (for example `0`) no longer share one credential destination. Existing setups keep working: a numeric name is still used as the code.
