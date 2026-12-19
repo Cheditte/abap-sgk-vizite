@@ -10,7 +10,9 @@ Connect SAP to SGK Vizite to list incapacity reports, prepare absences in SAP HR
 
 **Not tested with a live SGK employer account.** No SGK test account was available; the requests follow SGK's published WSDL.
 
-Copy the `ZCHE_VIZITE_CORE` include into SE38, followed by `ZCHE_VIZITE_SETUP` and the reports you need. Activate each object. The project requires no custom Data Dictionary objects. The application text is Turkish. The English guide explains the Turkish screen labels.
+SGK retired the direct national-ID report search. The List and Notification reports use one date-based open-report search per run and can filter the result locally by exact national ID. The cutoff is exclusive and the search covers at most the first 100 open reports. Closed reports are unavailable through this filter. SGK limits date searches to two per employer in a rolling 24 hours and enforces a minimum interval. Coordinate usage across the List, HR and Notification reports, including test runs. [SGK guide, pp. 1, 3, 7 and 14](https://e.sgk.gov.tr/Download/DownloadFile?d=bf271de4-fea9-4557-a460-957858589cf9&f=14efb1dd-412f-4571-bfa1-3bcdacf999b5.pdf).
+
+Copy the `ZCHE_VIZITE_CORE` include into SE38, followed by `ZCHE_VIZITE_SETUP` and the reports you need. Activate each object. When upgrading an existing installation, coordinate activation of the changed include and both changed reports (`ZCHE_VIZITE` and `ZCHE_VIZITE_ONAY`) before running them. The project requires no custom Data Dictionary objects. The application text is Turkish. The English guide explains the Turkish screen labels.
 
 ## Where to start
 
@@ -18,7 +20,7 @@ Copy the `ZCHE_VIZITE_CORE` include into SE38, followed by `ZCHE_VIZITE_SETUP` a
 |---|---|
 | Find out where the SGK user code and password come from | [Get the SGK credentials](WALKTHROUGH.md#kurulum) |
 | Install and connect SAP | [Install the programs](WALKTHROUGH.md#2-install-the-programs-you-need) |
-| List open, ID-specific, or approved reports | [List reports](WALKTHROUGH.md#raporlar) |
+| List open reports, optionally filter them by national ID, or list approved reports | [List reports](WALKTHROUGH.md#raporlar) |
 | Turn a report into an SAP HR absence | [Write to SAP HR](WALKTHROUGH.md#sap-hr) |
 | Send or cancel an employer notification | [Employer notifications](WALKTHROUGH.md#bildirim) |
 | See what was tested | [Validation](VALIDATION.md) |
@@ -27,7 +29,7 @@ Copy the `ZCHE_VIZITE_CORE` include into SE38, followed by `ZCHE_VIZITE_SETUP` a
 
 ![Turkish setup fields and absence settings in A4H](docs/img/S02-kurulum.png)
 
-All five objects were activated on A4H/001 and 68 distinct ABAP Unit tests passed. The source targets SAP_BASIS 7.00 syntax and fits within 72 columns. Execution was checked on SAP_BASIS 816. SAP HR writes require a system with HR installed.
+For the earlier 0.1.1 source, all five objects were activated on A4H/001 and 68 distinct ABAP Unit tests passed on SAP_BASIS 816. The current change adds regression coverage, with SAP activation and ABAP Unit execution pending. The source targets SAP_BASIS 7.00 syntax and fits within 72 columns. SAP HR writes require a system with HR installed.
 
 [Design](DESIGN.md) · [Changes](CHANGELOG.md) · [MIT](LICENSE)
 

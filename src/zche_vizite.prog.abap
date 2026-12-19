@@ -9,8 +9,8 @@
 *& Acik raporlar: SGK, verilen tarihten once poliklinige gidilmis ilk
 *& 100 acik raporu doner. Okunan rapor "okundu" diye kapatilmadikca
 *& sonrakiler gorunmez. Kapatilan rapor tarih aramasinda (HR modulu
-*& dahil) bir daha cikmaz; TC ile aramada cikar.
-*& TC ile: bir calisanin raporlari.
+*& dahil) bir daha cikmaz.
+*& TC filter: applied locally to the first 100 open reports.
 *& Onayli raporlar: iki tarih arasinda bildirim yapilmis raporlar,
 *& istenirse bildirim ayrintisiyla.
 *& TC numaralari listede maskelidir; tam TC istege baglidir.
@@ -29,7 +29,7 @@ PARAMETERS: R_OPEN RADIOBUTTON GROUP ACT DEFAULT 'X'
 SELECTION-SCREEN END OF BLOCK B_ACT.
 
 SELECTION-SCREEN BEGIN OF BLOCK B_SEL WITH FRAME TITLE T_SEL.
-PARAMETERS: P_CUT TYPE D MODIF ID OPN.
+PARAMETERS: P_CUT TYPE D MODIF ID CUT.
 SELECT-OPTIONS: S_POL FOR SY-DATUM MODIF ID OPN.
 PARAMETERS: P_TCKN TYPE C LENGTH 11 MODIF ID TCK,
             P_AFROM TYPE D MODIF ID APR,
@@ -96,11 +96,6 @@ CLASS LCL_VIZITE_LIST DEFINITION FINAL.
         !IV_FULL        TYPE ABAP_BOOL
       RETURNING
         VALUE(RT_LINES) TYPE TY_LINES .
-    CLASS-METHODS LIMIT_HIT
-      IMPORTING
-        !IT_REPORTS   TYPE LIF_VIZITE=>TY_REPORTS
-      RETURNING
-        VALUE(RV_YES) TYPE ABAP_BOOL .
     " bos donerse kapatilabilir, dolu donerse neden kapatilamadigi
     CLASS-METHODS CLOSE_BLOCKER
       IMPORTING
@@ -190,16 +185,6 @@ CLASS LCL_VIZITE_LIST IMPLEMENTATION.
     ENDLOOP.
 
     CLEAR: LS_REPORT, LS_LINE.
-
-  ENDMETHOD.
-
-  METHOD LIMIT_HIT.
-
-    IF LINES( IT_REPORTS ) GE LIF_VIZITE=>MAX_ROWS.
-
-      RV_YES = ABAP_TRUE.
-
-    ENDIF.
 
   ENDMETHOD.
 
@@ -297,8 +282,7 @@ FORM MAIN.
 
   DATA: LV_TEXT  TYPE STRING,
         LV_TCKN  TYPE STRING,
-        LV_FULL  TYPE ABAP_BOOL,
-        LV_LIMIT TYPE ABAP_BOOL.
+        LV_FULL  TYPE ABAP_BOOL.
 
   FIELD-SYMBOLS: <LS_LINE> TYPE LCL_VIZITE_LIST=>TY_LINE.
 
@@ -348,17 +332,18 @@ FORM MAIN.
 
   TRY.
 
-      IF R_OPEN EQ ABAP_TRUE.
-
-        LT_ALL = LO_CLIENT->SEARCH_BY_DATE( P_CUT ).
-        LV_LIMIT = LCL_VIZITE_LIST=>LIMIT_HIT( LT_ALL ).
-        LT_REPORTS = LCL_VIZITE_LIST=>FILTER( IT_REPORTS = LT_ALL
-                                              IT_POL     = LT_POL ).
-
-      ELSEIF R_TCKN EQ ABAP_TRUE.
+      IF R_TCKN EQ ABAP_TRUE.
 
         LV_TCKN = P_TCKN.
-        LT_REPORTS = LO_CLIENT->SEARCH_BY_TCKN( LV_TCKN ).
+        LT_REPORTS = LO_CLIENT->SEARCH_BY_DATE(
+                       IV_DATE = P_CUT
+                       IV_TCKN = LV_TCKN ).
+
+      ELSEIF R_OPEN EQ ABAP_TRUE.
+
+        LT_ALL = LO_CLIENT->SEARCH_BY_DATE( P_CUT ).
+        LT_REPORTS = LCL_VIZITE_LIST=>FILTER( IT_REPORTS = LT_ALL
+                                              IT_POL     = LT_POL ).
 
       ELSE.
 
@@ -374,6 +359,13 @@ FORM MAIN.
       RETURN.
 
   ENDTRY.
+
+  IF LO_CLIENT->MV_LIMIT_HIT EQ ABAP_TRUE.
+
+    LV_TEXT = `SGK ilk 100 açık raporu döndürdü; liste eksik olabilir`.
+    MESSAGE LV_TEXT TYPE 'I'.
+
+  ENDIF.
 
   " tam TC yalniz kurulum izin verdiyse
   GV_CONF = LCL_VIZITE_CONFIG=>GET( LCL_VIZITE_CONFIG=>NAME-FULL_TC ).
@@ -420,13 +412,6 @@ FORM MAIN.
 
   ENDIF.
 
-  IF LV_LIMIT EQ ABAP_TRUE.
-
-    LV_TEXT = `SGK en çok 100 rapor döndürür; okunanları kapatın`.
-    MESSAGE LV_TEXT TYPE 'I'.
-
-  ENDIF.
-
   PERFORM SHOW.
 
 ENDFORM.
@@ -462,7 +447,7 @@ FORM CHECK_SCREEN.
 
   ENDIF.
 
-  IF R_OPEN EQ ABAP_TRUE AND P_CUT IS INITIAL.
+  IF R_APPR EQ ABAP_FALSE AND P_CUT IS INITIAL.
 
     MESSAGE E055(00).
 
@@ -734,6 +719,14 @@ FORM SET_SCREEN.
 
     CASE SCREEN-GROUP1.
 
+      WHEN 'CUT'.
+
+        IF R_APPR EQ ABAP_TRUE.
+
+          SCREEN-ACTIVE = '0'.
+
+        ENDIF.
+
       WHEN 'OPN'.
 
         IF R_OPEN EQ ABAP_FALSE.
@@ -802,7 +795,7 @@ FORM SET_TEXTS.
 
   PERFORM ADD_TEXT USING:
     'R_OPEN' 'P' 'Açık raporlar' CHANGING LT_TEXTS,
-    'R_TCKN' 'P' 'TC ile raporlar'
+    'R_TCKN' 'P' 'Açık raporlar (yerel TC filtresi)'
              CHANGING LT_TEXTS,
     'R_APPR' 'P' 'Onaylı raporlar'
              CHANGING LT_TEXTS,
@@ -875,7 +868,6 @@ CLASS LTC_LIST DEFINITION FINAL FOR TESTING.
 
     METHODS FILTERS_BY_CLINIC_DATE FOR TESTING.
     METHODS MASKS_UNLESS_FULL FOR TESTING.
-    METHODS LIMIT_AT_100 FOR TESTING.
     METHODS CLOSE_NEEDS_AUTH_AND_GUI FOR TESTING.
     METHODS LAST_DETAIL FOR TESTING.
 
@@ -976,32 +968,6 @@ CLASS LTC_LIST IMPLEMENTATION.
 
     CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LS_LINE-TCKN
                                     EXP = '10000000146' ).
-
-  ENDMETHOD.
-
-  METHOD LIMIT_AT_100.
-
-    DATA: LT_ALL TYPE LIF_VIZITE=>TY_REPORTS.
-
-    DATA: LS_REPORT TYPE LIF_VIZITE=>TY_REPORT.
-
-    DATA: LV_YES TYPE ABAP_BOOL.
-
-    DO 99 TIMES.
-
-      APPEND LS_REPORT TO LT_ALL.
-
-    ENDDO.
-
-    LV_YES = LCL_VIZITE_LIST=>LIMIT_HIT( LT_ALL ).
-    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_YES
-                                    EXP = ABAP_FALSE ).
-
-    APPEND LS_REPORT TO LT_ALL.
-
-    LV_YES = LCL_VIZITE_LIST=>LIMIT_HIT( LT_ALL ).
-    CL_AUNIT_ASSERT=>ASSERT_EQUALS( ACT = LV_YES
-                                    EXP = ABAP_TRUE ).
 
   ENDMETHOD.
 

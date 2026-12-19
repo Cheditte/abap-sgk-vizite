@@ -2,6 +2,14 @@
 
 [English](VALIDATION.md) · [Türkçe](VALIDATION.tr.md)
 
+## Yayınlanmamış güncel değişiklik
+
+Kapatılan doğrudan TC sorgusu, tek açık rapor tarih sorgusu ve yerel tam TC filtresiyle değiştirildi. Kaynağa gömülü ABAP Unit regresyon testleri tarih sorgusu yanıtının ayrıştırılmasını, aynı maskeli biçime sahip farklı TC numarası karşısında tam eşleşmeyi, eşleşme bulunamamasını, 100 ham kayıt uyarısı ve 99 kayıtta sıfırlanmasını, filtrenin verilmemesi ile boş verilmesi arasındaki farkı, giriş öncesi geçersiz tarih ve TC denetimini, yalnız tarih içeren sorgu gövdesini, kota hatalarında tekrar sorgu yapılmamasını ve süzülmüş raporlardan ID seçilmesini kapsıyor.
+
+Yerel statik kontrollerde abaplint v700 ve `tools/chk700.py` 0 bulgu verdi; 72 sütunu aşan ABAP kaynak satırı bulunmadı. Güncel testlerin çalıştırılması ve include ile raporların birlikte aktivasyonu hedef SAP sisteminde yapılmalıdır. Bu değişiklik için gerçek SGK hesabıyla ya da SAP HR yazımıyla test yapılmadı. Aşağıdaki A4H sonuçları ve ekran görüntüleri önceki sürümün kanıtlarıdır.
+
+## Önceki sürüm (0.1.1)
+
 Test kapsamı, işyeri adı güncellemesi (0.1.1). A4H/001’de (SAP_BASIS 816) beş nesne incelendi ve dört yürütülebilir raporun birim testleri çalıştırıldı.
 
 | Konu | Sonuç |
@@ -29,7 +37,7 @@ Test kapsamı, işyeri adı güncellemesi (0.1.1). A4H/001’de (SAP_BASIS 816) 
 | [S03](docs/img/S03-goster.png) | Etkin ayarlarda `KURULUM` ve `VARSAYILAN` göründü. Uydurma kullanıcı adı maskeli, HR denetimi olumsuz. |
 | [S04 Kaydet](docs/img/S04-kaydet.png) · [SM59](docs/img/S04-sm59.png) | Kurulum çıktısı iki hedefin ve TVARVC’nin kaydedildiğini gösteriyor. SM59’da yalnız projeye ait iki hedef görünüyor. |
 | [S05](docs/img/S05-giris.png) | SGK, uydurma giriş bilgilerini 105 koduyla reddetti. |
-| [S06 Liste](docs/img/S06-liste.png) · [HR](docs/img/S06-hr.png) · [Onay](docs/img/S06-onay.png) | Üç seçim ekranı. HR ve Onay’da test seçili. Bildirim durumu boş başlayıp iki seçenek sunuyor. |
+| [S06 Liste](docs/img/S06-liste.png) · [HR](docs/img/S06-hr.png) · [Onay](docs/img/S06-onay.png) | Önceki sürümün üç seçim ekranı. Liste ve Onay’da etiketler ve kesim tarihi davranışı değişti. HR ve Onay’da test seçili. Bildirim durumu boş başlayıp iki seçenek sunuyor. |
 | [S07](docs/img/S07-abap-unit.png) | Dört ABAP Unit çalıştırmasının SE38 durum satırları bir arada. |
 
 Program alanları ve sonuç metinleri Türkçedir. Standart SAP GUI denetimleri oturum dilini izler. Bu A4H görüntülerindeki program başlıkları ilk kurulumdan kalan İngilizce başlıklardır; repodaki başlıklar Türkçedir.

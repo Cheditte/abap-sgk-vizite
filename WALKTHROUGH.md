@@ -68,7 +68,7 @@ On each run:
 2. If the SGK destination (`ZCHE_VIZITE`) is not `uyg.sgk.gov.tr` with SSL on port 443, the password is not sent.
 3. `wsLogin` signs in. SGK returns a token valid for 30 minutes. The program uses it for 25 minutes, then signs in again.
 4. Report queries, read-and-close and notices use that token. If the token has expired (`106`), the program signs in once more. On a password error (`105`) it stops.
-5. SGK returns at most 100 reports per query. Once read reports are closed at SGK, the next query brings the newer ones ([section 6](#raporlar)).
+5. Each open-report query returns at most the first 100 open reports with clinic dates strictly before the cutoff. SGK permits two date queries per employer in a rolling 24 hours and enforces an interval between them. Plan the quota jointly across reports and test runs ([section 6](#raporlar)).
 
 ## 2. Install the programs you need
 
@@ -82,7 +82,7 @@ In SE38, create the objects in the order below, paste the corresponding source a
 | [`ZCHE_VIZITE_HR`](src/zche_vizite_hr.prog.abap) | Executable report | SGK Vizite: raporları PA2001'e yaz | SAP HR and PA2001 absence writes. |
 | [`ZCHE_VIZITE_ONAY`](src/zche_vizite_onay.prog.abap) | Executable report | SGK Vizite: çalışmazlık bildirimi | Notification, not my employee and cancellation. |
 
-If ADT shows “used in multiple master programs,” activate the include together with one report. In SE38, choose a report and run **Program → Execute → Unit Tests**. A4H passed 68 distinct tests across the four reports after counting shared tests once. [Validation](VALIDATION.md)
+If ADT shows “used in multiple master programs,” activate the include together with one report. In SE38, choose a report and run **Program → Execute → Unit Tests**. For the previous 0.1.1 source, A4H passed 68 distinct tests across the four reports after counting shared tests once. Upgrade the include, List and Notification reports together, then activate and run the tests on the target SAP system before use. [Validation](VALIDATION.md)
 
 ## 3. Set up certificate trust in STRUST
 
@@ -143,11 +143,17 @@ Workplace entries use type `S`. The other settings use type `P`.
 
 ## 6. List reports
 
-In `ZCHE_VIZITE` choose **Açık raporlar** (open reports), **TC ile raporlar** (reports by national ID), or **Onaylı raporlar** (approved reports). Results appear in ALV. SGK returns up to 100 open reports per search, and the report warns at 100. Earlier open reports can keep later ones outside that first batch.
+In `ZCHE_VIZITE` choose **Açık raporlar** (open reports), **Açık raporlar (yerel TC filtresi)** (open reports with a local national-ID filter), or **Onaylı raporlar** (approved reports). Results appear in ALV.
 
-**SGK’da okundu kapat** (mark as read and close at SGK) requires separate authorization and confirmation. Closing is a foreground action. Closed reports disappear from date-based searches and the HR workflow. They remain discoverable by national ID. Leave reports open if HR still needs them.
+For both open-report options enter **Poliklinik tarihi şundan önce** (`P_CUT`). SGK returns records with clinic dates strictly before that date. The national-ID option also requires a valid 11-digit ID. It makes one `raporAramaTarihile` search and filters the first 100 returned open reports in SAP by the exact ID. It retains the `R_TCKN` variant parameter. The separate direct national-ID operation was retired by SGK. [SGK guide](https://e.sgk.gov.tr/Download/DownloadFile?d=bf271de4-fea9-4557-a460-957858589cf9&f=14efb1dd-412f-4571-bfa1-3bcdacf999b5.pdf).
 
-![Open, national-ID and approved report options in SAP](docs/img/S06-liste.png)
+The program warns when the SGK response contains 100 records, even if the local ID filter returns none. A missing result can mean the report lies outside that batch or is already closed. SGK enforces its two-per-employer rolling 24-hour quota and minimum query interval (codes `1010` and `1011`). The application stops on these codes. Plan searches and test runs with the HR and Notification workflows to avoid using the quota unnecessarily.
+
+**SGK’da okundu kapat** (mark as read and close at SGK) requires separate authorization and confirmation. Closing is a foreground action. Closed reports disappear from date-based searches and the HR workflow. They also disappear from the local national-ID search. Leave reports open if HR or Notification still needs them. A full batch or missing result never triggers another automatic search or closure.
+
+Previous version selection screen (the national-ID label and cutoff visibility have since changed).
+
+![Previous List selection screen](docs/img/S06-liste.png)
 
 <a name="sap-hr"></a>
 
@@ -159,6 +165,8 @@ In `ZCHE_VIZITE` choose **Açık raporlar** (open reports), **TC ile raporlar** 
 - **Test: HR’de dene, geri al** (try in HR, roll back) attempts the write and rolls it back. Avoid this option if a customer PA BAdI commits work.
 - In a multi-workplace setup, employees matched to a different workplace are skipped. If a workplace lacks a personnel area mapping, the report stops. Both `SKIP` and `HR` prevent a second absence of the same type and period.
 
+Previous version HR screen.
+
 ![The HR selection screen opens with test mode selected](docs/img/S06-hr.png)
 
 <a name="bildirim"></a>
@@ -168,11 +176,13 @@ In `ZCHE_VIZITE` choose **Açık raporlar** (open reports), **TC ile raporlar** 
 > [!WARNING]
 > The employer notification affects SGK’s temporary incapacity benefit process. Leave test mode selected while checking input. Confirm a live notification only on behalf of the authorized employer and with the verified report and work status. [SGK guide](https://e.sgk.gov.tr/Download/DownloadFile?d=bf271de4-fea9-4557-a460-957858589cf9&f=14efb1dd-412f-4571-bfa1-3bcdacf999b5.pdf)
 
-In `ZCHE_VIZITE_ONAY` select **Çalışmazlık bildirimi** (employer notification), **Personelim değildir** (not my employee), or **Bildirimi iptal et** (cancel notification). Enter report IDs individually and check the run limit. **İstirahatte çalıştı mı** (worked during the leave) starts blank. Choose **0 ÇALIŞMADI** (did not work) or **1 ÇALIŞTI** (worked) as applicable.
+In `ZCHE_VIZITE_ONAY` select **Çalışmazlık bildirimi** (employer notification), **Personelim değildir** (not my employee), or **Bildirimi iptal et** (cancel notification). Enter report IDs individually and check the run limit. For notification and not-my-employee actions, always enter the exclusive clinic cutoff (**Poliklinik tarihi şundan önce**). Optionally enter **Yerel TC filtresi (isteğe bağlı)**. One date search returns the first 100 open reports, the exact ID filter runs locally before report-ID selection, and the report warns if all 100 slots were used, even if the requested IDs cannot be selected. For cancellation, use the approved-report date range. **İstirahatte çalıştı mı** (worked during the leave) starts blank. Choose **0 ÇALIŞMADI** (did not work) or **1 ÇALIŞTI** (worked) as applicable.
 
 - **Test, hiçbir şey gönderme** (test, send nothing) is selected by default. Results may show `HAZIR` (ready), `ATLANDI` (skipped), `REDDEDILDI` (rejected) or `GONDERILDI` (sent) for a live action.
 - Live actions require the `S_ICF` key `ZCHE_VIZITE_ONAY`. Confirm each report separately. Cancel stops the remaining reports. Live sending is blocked in background jobs and batch input.
 - The date cannot be after today (`801`), after the report end (`802`), or before the clinic date (`803`). Cancellation can return `905` after payment. When a report has multiple notices, enter the ID of the one to cancel.
+
+Previous version Notification selection screen (the cutoff and ID labels have since changed).
 
 ![Notification in test mode with no preselected work status](docs/img/S06-onay.png)
 

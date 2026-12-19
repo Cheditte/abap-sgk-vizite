@@ -68,7 +68,7 @@ Her çalıştırmada aşağıdakiler olur:
 2. SGK bağlantısının (`ZCHE_VIZITE`) adresi `uyg.sgk.gov.tr`, SSL'i açık ve portu 443 değilse şifre gönderilmez.
 3. `wsLogin` ile giriş yapılır. SGK 30 dakika geçerli bir anahtar (token) verir. Program bu anahtarı 25 dakika kullanır, sonra yeniden giriş yapar.
 4. Rapor sorguları, okundu kapatma ve bildirimler bu anahtarla gider. Anahtar süresi dolarsa (`106`) program bir kez yeniden giriş yapar. Şifre hatasında (`105`) durur.
-5. SGK her sorguda en çok 100 rapor döndürür. Okunan raporlar SGK'da kapatılınca sonraki sorgu yeni raporları getirir ([6. bölüm](#raporlar)).
+5. Açık rapor sorgusunda poliklinik tarihi kesim tarihinden önce olan ilk 100 kayıt döner. SGK, işveren başına son 24 saatte en çok iki tarih sorgusuna izin verir ve sorgular arasında asgari süre uygular. Test çalıştırmaları dahil sorgu kotasını raporlar arasında birlikte planlayın ([6. bölüm](#raporlar)).
 
 ## 2. Yalnız gereken programları kurun
 
@@ -82,7 +82,7 @@ SE38’de listedeki sırayla nesne oluşturun, ilgili kaynağı kopyalayıp yap�
 | [`ZCHE_VIZITE_HR`](src/zche_vizite_hr.prog.abap) | Yürütülebilir rapor | SGK Vizite: raporları PA2001'e yaz | SAP HR ve PA2001 devamsızlık yazımı. |
 | [`ZCHE_VIZITE_ONAY`](src/zche_vizite_onay.prog.abap) | Yürütülebilir rapor | SGK Vizite: çalışmazlık bildirimi | Bildirim, personelim değildir ve iptal. |
 
-ADT’de include için “used in multiple master programs” hatası çıkarsa include’u bir raporla birlikte etkinleştirin. SE38’de raporu seçip **Program → Yürüt → Birim testleri** ile testleri açın. A4H’de dört raporda ortak testler bir kez sayıldığında 68 test geçti. [Doğrulama](VALIDATION.tr.md)
+ADT’de include için “used in multiple master programs” hatası çıkarsa include’u bir raporla birlikte etkinleştirin. SE38’de raporu seçip **Program → Yürüt → Birim testleri** ile testleri açın. Önceki 0.1.1 kaynağı için A4H’de dört raporda ortak testler bir kez sayıldığında 68 test geçti. Mevcut kurulumu güncellerken include, Liste ve Onay raporlarını birlikte güncelleyin, etkinleştirin ve kullanmadan önce hedef SAP sisteminde testleri çalıştırın. [Doğrulama](VALIDATION.tr.md)
 
 ## 3. STRUST ile SGK sertifikasına güvenin
 
@@ -143,11 +143,17 @@ SGK hedefini ve kasa hedefini ayrı tutun. Kasa hedefi yalnız yapılandırma ok
 
 ## 6. Raporları listeleyin
 
-`ZCHE_VIZITE` ekranında **Açık raporlar**, **TC ile raporlar** veya **Onaylı raporlar** seçin. Sonuç ALV’de görünür. SGK bir açık rapor aramasında en çok 100 kayıt döndürür. 100 kayıt gelirse rapor uyarır. İşlenmemiş ilk kayıtlar sonraki kayıtların önünde kalabilir.
+`ZCHE_VIZITE` ekranında **Açık raporlar**, **Açık raporlar (yerel TC filtresi)** veya **Onaylı raporlar** seçin. Sonuç ALV’de görünür.
 
-**SGK’da okundu kapat** ayrı yetki ve onay ister. Arka planda kapatma yapılmaz. Kapatılan kayıt tarih aramasından ve HR akışından çıkar. TC ile aramada görülebilir. HR’ye aktarılacak raporları bu adımda kapatmayın.
+Her iki açık rapor seçeneğinde **Poliklinik tarihi şundan önce** (`P_CUT`) alanını doldurun. SGK, poliklinik tarihi girilen tarihten kesinlikle önce olan kayıtları döndürür. Yerel TC filtresinde ayrıca geçerli 11 haneli TC numarası zorunludur. Bir `raporAramaTarihile` sorgusu yapılır ve dönen ilk 100 açık rapor tam TC numarasına göre SAP içinde süzülür. Varyantlar için `R_TCKN` parametresi korunmuştur. SGK doğrudan TC ile rapor arama metodunu kapatmıştır. [SGK kılavuzu](https://e.sgk.gov.tr/Download/DownloadFile?d=bf271de4-fea9-4557-a460-957858589cf9&f=14efb1dd-412f-4571-bfa1-3bcdacf999b5.pdf).
 
-![Açık raporlar, TC ile raporlar ve onaylı raporlar seçimleri](docs/img/S06-liste.png)
+SGK’dan 100 kayıt gelirse yerel TC filtresinde hiç eşleşme bulunmasa bile uyarı çıkar. Aranan rapor ilk 100 kaydın dışında kalmış veya daha önce kapatılmış olabilir. SGK, işveren başına son 24 saatte iki sorgu sınırını ve asgari sorgu aralığını uygular (`1010`, `1011`). Program bu kodlarda durur. Kotanın gereksiz tüketilmemesi için sorguları ve test çalıştırmalarını HR ve Onay süreçleriyle birlikte planlayın.
+
+**SGK’da okundu kapat** ayrı yetki ve onay ister. Arka planda kapatma yapılmaz. Kapatılan kayıt tarih aramasından ve HR akışından çıkar. Yerel TC filtresinde de görünmez. HR veya Onay işlemleri için gerekli raporları açık bırakın. Listenin dolması veya eşleşme bulunamaması otomatik yeni sorgu ya da kapatmaya yol açmaz.
+
+Önceki sürümün seçim ekranı (TC seçeneğinin adı ve kesim tarihinin görünürlüğü değişti).
+
+![Önceki Liste seçim ekranı](docs/img/S06-liste.png)
 
 <a name="sap-hr"></a>
 
@@ -159,6 +165,8 @@ SGK hedefini ve kasa hedefini ayrı tutun. Kasa hedefi yalnız yapılandırma ok
 - **Test: HR’de dene, geri al** kayıt çağrısını dener ve geri alır. Sisteminizde bir PA BAdI’si COMMIT yapıyorsa bu seçeneği kullanmayın.
 - Birden fazla işyerinde çalışan yanlış işyerindeyse atlanır. İşyerlerinden biri eksik personel alanı eşlemesine sahipse rapor durur. Hem `SKIP` hem `HR` kuralı aynı tür ve aynı dönemi ikinci kez yazmayı önler.
 
+Önceki sürümün HR ekranı.
+
 ![HR seçim ekranında test işaretli](docs/img/S06-hr.png)
 
 <a name="bildirim"></a>
@@ -168,11 +176,13 @@ SGK hedefini ve kasa hedefini ayrı tutun. Kasa hedefi yalnız yapılandırma ok
 > [!WARNING]
 > Çalışmazlık bildirimi SGK’nın geçici iş göremezlik ödeneği işlemini etkiler. Test seçeneğini açık bırakın ve canlı bildirimi yalnız yetkili işveren adına, doğrulanmış rapor ve çalışma durumuyla onaylayın. [SGK kılavuzu](https://e.sgk.gov.tr/Download/DownloadFile?d=bf271de4-fea9-4557-a460-957858589cf9&f=14efb1dd-412f-4571-bfa1-3bcdacf999b5.pdf)
 
-`ZCHE_VIZITE_ONAY` ile **Çalışmazlık bildirimi**, **Personelim değildir** veya **Bildirimi iptal et** işlemini seçin. Rapor ID’lerini tek tek girin ve çalıştırma sınırını kontrol edin. **İstirahatte çalıştı mı** alanı boş başlar. Gerektiğinde **0 ÇALIŞMADI** veya **1 ÇALIŞTI** seçin.
+`ZCHE_VIZITE_ONAY` ile **Çalışmazlık bildirimi**, **Personelim değildir** veya **Bildirimi iptal et** işlemini seçin. Rapor ID’lerini tek tek girin ve çalıştırma sınırını kontrol edin. Bildirim ve personelim değildir işlemlerinde **Poliklinik tarihi şundan önce** kesim tarihini mutlaka girin. İsterseniz **Yerel TC filtresi (isteğe bağlı)** alanını doldurun. Bir tarih sorgusuyla ilk 100 açık rapor alınır, tam TC filtresi rapor ID seçimi öncesinde SAP içinde uygulanır. Aranan ID’ler bulunamasa bile SGK’dan 100 kayıt geldiğinde uyarı gösterilir. İptal işleminde onaylı raporların tarih aralığını kullanın. **İstirahatte çalıştı mı** alanı boş başlar. Gerektiğinde **0 ÇALIŞMADI** veya **1 ÇALIŞTI** seçin.
 
 - **Test, hiçbir şey gönderme** varsayılan olarak işaretli. Sonuçta `HAZIR`, `ATLANDI`, `REDDEDILDI` veya canlı işlemde `GONDERILDI` görülebilir.
 - Canlı işlem için `S_ICF` anahtarı `ZCHE_VIZITE_ONAY` gerekir. Her rapor ayrı onaylanır. İptal düğmesi kalan raporları durdurur. Arka plan işi ve batch input canlı bildirim gönderemez.
 - Tarih bugünden sonra (`801`), rapor bitişinden sonra (`802`) veya poliklinik tarihinden önce (`803`) olamaz. Ödeme yapıldıysa iptal `905` dönebilir. Birden çok bildirim varsa iptal edilecek bildirim ID’sini girin.
+
+Önceki sürümün Onay seçim ekranı (TC ve kesim tarihi alan etiketleri değişti).
 
 ![Bildirimde test seçili, çalışma durumu boş ve seçenekler açık](docs/img/S06-onay.png)
 

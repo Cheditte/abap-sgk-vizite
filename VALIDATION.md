@@ -2,6 +2,14 @@
 
 [English](VALIDATION.md) · [Türkçe](VALIDATION.tr.md)
 
+## Current unreleased change
+
+The retired direct national-ID search is replaced by a single open-date query with local exact filtering. Regression coverage in the embedded ABAP Unit source includes date-response parsing, an exact match against another ID with the same masked form, a filtered miss, raw limit at 100 and reset at 99, omitted versus explicitly empty filters, invalid cutoff and ID before login, date-only request payload, quota errors without retries and report-ID selection limited to filtered results.
+
+Local checks passed with zero abaplint v700 findings, zero `tools/chk700.py` findings and no source lines over 72 columns. The updated tests and the coordinated activation of the include and reports in SAP still require execution on the target system. No live SGK account or SAP HR write was tested for this change. The prior A4H results and screenshots below remain historical evidence.
+
+## Prior version (0.1.1)
+
 Test scope for the workplace-name update (0.1.1). The five objects were inspected and the four executable reports were tested on A4H/001 (SAP_BASIS 816).
 
 | Check | Result |
@@ -29,7 +37,7 @@ The two independent reviews tracked closed findings in `b82e1e4`, `738e5cc` and 
 | [S03](docs/img/S03-goster.png) | Effective settings show `KURULUM` (setup) and `VARSAYILAN` (default). A4H reports that HR is absent. The synthetic username is masked. |
 | [S04 Save](docs/img/S04-kaydet.png) · [SM59](docs/img/S04-sm59.png) | Setup confirms both destination records and TVARVC writes. SM59 shows only the two project destinations. |
 | [S05](docs/img/S05-giris.png) | SGK rejects the synthetic sign-in with 105. |
-| [S06 Liste](docs/img/S06-liste.png) · [HR](docs/img/S06-hr.png) · [Onay](docs/img/S06-onay.png) | Three selection screens. Test mode is selected for HR and notifications. The work-status dropdown starts blank and offers two options. |
+| [S06 Liste](docs/img/S06-liste.png) · [HR](docs/img/S06-hr.png) · [Onay](docs/img/S06-onay.png) | Prior version selection screens. The List and Notification labels and cutoff behavior have since changed. Test mode is selected for HR and notifications. The work-status dropdown starts blank and offers two options. |
 | [S07](docs/img/S07-abap-unit.png) | SE38 status messages from the four ABAP Unit runs, combined from the relevant crops. |
 
 Application fields and result text are in Turkish. Standard SAP GUI controls follow the logon language. The program titles in these A4H screenshots are still the English ones from the first install; the repository titles are Turkish.
