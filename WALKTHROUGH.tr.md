@@ -176,7 +176,11 @@ SGK’dan 100 kayıt gelirse yerel TC filtresinde hiç eşleşme bulunmasa bile 
 > [!WARNING]
 > Çalışmazlık bildirimi SGK’nın geçici iş göremezlik ödeneği işlemini etkiler. Test seçeneğini açık bırakın ve canlı bildirimi yalnız yetkili işveren adına, doğrulanmış rapor ve çalışma durumuyla onaylayın. [SGK kılavuzu](https://e.sgk.gov.tr/Download/DownloadFile?d=bf271de4-fea9-4557-a460-957858589cf9&f=14efb1dd-412f-4571-bfa1-3bcdacf999b5.pdf)
 
-`ZCHE_VIZITE_ONAY` ile **Çalışmazlık bildirimi**, **Personelim değildir** veya **Bildirimi iptal et** işlemini seçin. Rapor ID’lerini tek tek girin ve çalıştırma sınırını kontrol edin. Bildirim ve personelim değildir işlemlerinde **Poliklinik tarihi şundan önce** kesim tarihini mutlaka girin. İsterseniz **Yerel TC filtresi (isteğe bağlı)** alanını doldurun. Bir tarih sorgusuyla ilk 100 açık rapor alınır, tam TC filtresi rapor ID seçimi öncesinde SAP içinde uygulanır. Aranan ID’ler bulunamasa bile SGK’dan 100 kayıt geldiğinde uyarı gösterilir. İptal işleminde onaylı raporların tarih aralığını kullanın. **İstirahatte çalıştı mı** alanı boş başlar. Gerektiğinde **0 ÇALIŞMADI** veya **1 ÇALIŞTI** seçin.
+`ZCHE_VIZITE_ONAY` ile **Çalışmazlık bildirimi**, **Personelim değildir** veya **Bildirimi iptal et** işlemini seçin. Rapor numaralarını tek tek girin. Program 18 haneyi aşan numaraları SGK’ya bağlanmadan reddeder.
+
+- **Bildirim ve Personelim değildir** işlemlerinde **Poliklinik tarihi şundan önce** alanını doldurun. **Yerel TC filtresi (isteğe bağlı)**, SGK’dan dönen ilk 100 açık rapora uygulanır. Program bu listede girilen rapor numaralarını arar. Bir numara eksikse gönderim durur. Kesim tarihini, TC filtresini ve 100 kayıt uyarısını kontrol edin.
+- **Çalışmazlık bildirimi** için **İstirahatte çalıştı mı** alanı boş başlar. Duruma göre **0 ÇALIŞMADI** veya **1 ÇALIŞTI** seçin.
+- **Bildirimi iptal et** işleminde onaylı raporların tarih aralığını kullanın.
 
 - **Test, hiçbir şey gönderme** varsayılan olarak işaretli. Sonuçta `HAZIR`, `ATLANDI`, `REDDEDILDI` veya canlı işlemde `GONDERILDI` görülebilir.
 - Canlı işlem için `S_ICF` anahtarı `ZCHE_VIZITE_ONAY` gerekir. Her rapor ayrı onaylanır. İptal düğmesi kalan raporları durdurur. Arka plan işi ve batch input canlı bildirim gönderemez.

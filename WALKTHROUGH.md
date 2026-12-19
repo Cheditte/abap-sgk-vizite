@@ -176,7 +176,11 @@ Previous version HR screen.
 > [!WARNING]
 > The employer notification affects SGK’s temporary incapacity benefit process. Leave test mode selected while checking input. Confirm a live notification only on behalf of the authorized employer and with the verified report and work status. [SGK guide](https://e.sgk.gov.tr/Download/DownloadFile?d=bf271de4-fea9-4557-a460-957858589cf9&f=14efb1dd-412f-4571-bfa1-3bcdacf999b5.pdf)
 
-In `ZCHE_VIZITE_ONAY` select **Çalışmazlık bildirimi** (employer notification), **Personelim değildir** (not my employee), or **Bildirimi iptal et** (cancel notification). Enter report IDs individually and check the run limit. For notification and not-my-employee actions, always enter the exclusive clinic cutoff (**Poliklinik tarihi şundan önce**). Optionally enter **Yerel TC filtresi (isteğe bağlı)**. One date search returns the first 100 open reports, the exact ID filter runs locally before report-ID selection, and the report warns if all 100 slots were used, even if the requested IDs cannot be selected. For cancellation, use the approved-report date range. **İstirahatte çalıştı mı** (worked during the leave) starts blank. Choose **0 ÇALIŞMADI** (did not work) or **1 ÇALIŞTI** (worked) as applicable.
+In `ZCHE_VIZITE_ONAY`, enter each report ID separately. The program rejects IDs longer than 18 digits before contacting SGK.
+
+- For **Çalışmazlık bildirimi** (employer notification) and **Personelim değildir** (not my employee), enter the exclusive clinic cutoff in **Poliklinik tarihi şundan önce**. **Yerel TC filtresi (isteğe bağlı)** optionally narrows the first 100 open reports by exact national ID. The program checks the requested report IDs against that list. If any ID is missing, nothing is sent. Check the cutoff, the filter and any 100-row warning.
+- For **Çalışmazlık bildirimi**, **İstirahatte çalıştı mı** (worked during leave) starts blank. Choose **0 ÇALIŞMADI** (did not work) or **1 ÇALIŞTI** (worked) as applicable.
+- For **Bildirimi iptal et** (cancel notification), use the approved-report date range.
 
 - **Test, hiçbir şey gönderme** (test, send nothing) is selected by default. Results may show `HAZIR` (ready), `ATLANDI` (skipped), `REDDEDILDI` (rejected) or `GONDERILDI` (sent) for a live action.
 - Live actions require the `S_ICF` key `ZCHE_VIZITE_ONAY`. Confirm each report separately. Cancel stops the remaining reports. Live sending is blocked in background jobs and batch input.

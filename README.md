@@ -10,7 +10,9 @@ Connect SAP to SGK Vizite to list incapacity reports, prepare absences in SAP HR
 
 **Not tested with a live SGK employer account.** No SGK test account was available; the requests follow SGK's published WSDL.
 
-SGK retired the direct national-ID report search. The List and Notification reports use one date-based open-report search per run and can filter the result locally by exact national ID. The cutoff is exclusive and the search covers at most the first 100 open reports. Closed reports are unavailable through this filter. SGK limits date searches to two per employer in a rolling 24 hours and enforces a minimum interval. Coordinate usage across the List, HR and Notification reports, including test runs. [SGK guide, pp. 1, 3, 7 and 14](https://e.sgk.gov.tr/Download/DownloadFile?d=bf271de4-fea9-4557-a460-957858589cf9&f=14efb1dd-412f-4571-bfa1-3bcdacf999b5.pdf).
+SGK retired its direct national-ID report search. List and Notification now query open reports by date. SAP applies the optional national-ID filter to the first 100 results. The search excludes the cutoff date and closed reports.
+
+SGK allows two open-report searches per employer in a rolling 24 hours, with a minimum interval between searches. Coordinate List, HR and Notification runs, including tests. [SGK guide, pp. 1, 3, 7 and 14](https://e.sgk.gov.tr/Download/DownloadFile?d=bf271de4-fea9-4557-a460-957858589cf9&f=14efb1dd-412f-4571-bfa1-3bcdacf999b5.pdf).
 
 Copy the `ZCHE_VIZITE_CORE` include into SE38, followed by `ZCHE_VIZITE_SETUP` and the reports you need. Activate each object. When upgrading an existing installation, coordinate activation of the changed include and both changed reports (`ZCHE_VIZITE` and `ZCHE_VIZITE_ONAY`) before running them. The project requires no custom Data Dictionary objects. The application text is Turkish. The English guide explains the Turkish screen labels.
 

@@ -235,6 +235,13 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
       ENDIF.
 
+      IF STRLEN( LV_ID ) GT 18.
+
+        RV_TEXT = `Rapor numarası en fazla 18 haneli olabilir`.
+        RETURN.
+
+      ENDIF.
+
       CLEAR: LS_ID.
 
     ENDLOOP.
@@ -303,7 +310,7 @@ CLASS LCL_VIZITE_ONAY IMPLEMENTATION.
 
     IF LV_MISSING IS NOT INITIAL.
 
-      EV_ERROR = `SGK listesinde yok:`.
+      EV_ERROR = `Seçilen sonuçlarda yok:`.
       CONCATENATE EV_ERROR LV_MISSING INTO EV_ERROR.
       CLEAR ET_REPORTS.
 
@@ -1755,6 +1762,14 @@ CLASS LTC_ONAY IMPLEMENTATION.
     CL_AUNIT_ASSERT=>ASSERT_CHAR_CP( ACT = LV_ERROR
                                      EXP = '*Rapor id*' ).
 
+    CLEAR LT_IDS.
+    LS_ID-LOW = '9000000000000000001'.
+    APPEND LS_ID TO LT_IDS.
+    LV_ERROR = LCL_VIZITE_ONAY=>CHECK_IDS( IT_IDS = LT_IDS
+                                          IV_MAX = 10 ).
+    CL_AUNIT_ASSERT=>ASSERT_CHAR_CP( ACT = LV_ERROR
+                                     EXP = '*18*' ).
+
     CLEAR: LT_IDS, LS_ID.
 
     LS_REPORT = REPORT( ).
@@ -1906,8 +1921,9 @@ CLASS LTC_ONAY IMPLEMENTATION.
         ET_REPORTS = LT_REPORTS
         EV_ERROR   = LV_ERROR.
 
-    CL_AUNIT_ASSERT=>ASSERT_CHAR_CP( ACT = LV_ERROR
-                                     EXP = '*900000000000000002*' ).
+    CL_AUNIT_ASSERT=>ASSERT_CHAR_CP(
+      ACT = LV_ERROR
+      EXP = 'Seçilen sonuçlarda yok*900000000000000002*' ).
     CL_AUNIT_ASSERT=>ASSERT_INITIAL( LT_REPORTS ).
     CL_AUNIT_ASSERT=>ASSERT_EQUALS(
       ACT = LINES( LO_DOUBLE->MT_ACTIONS )
