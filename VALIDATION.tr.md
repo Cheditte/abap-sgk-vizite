@@ -6,7 +6,21 @@
 
 Kapatılan doğrudan TC sorgusu, tek açık rapor tarih sorgusu ve yerel tam TC filtresiyle değiştirildi. Kaynağa gömülü ABAP Unit regresyon testleri tarih sorgusu yanıtının ayrıştırılmasını, aynı maskeli biçime sahip farklı TC numarası karşısında tam eşleşmeyi, eşleşme bulunamamasını, 100 ham kayıt uyarısı ve 99 kayıtta sıfırlanmasını, filtrenin verilmemesi ile boş verilmesi arasındaki farkı, giriş öncesi geçersiz tarih ve TC denetimini, yalnız tarih içeren sorgu gövdesini, kota hatalarında tekrar sorgu yapılmamasını ve süzülmüş raporlardan ID seçilmesini kapsıyor.
 
-Yerel statik kontrollerde abaplint v700 ve `tools/chk700.py` 0 bulgu verdi; 72 sütunu aşan ABAP kaynak satırı bulunmadı. Güncel testlerin çalıştırılması ve include ile raporların birlikte aktivasyonu hedef SAP sisteminde yapılmalıdır. Bu değişiklik için gerçek SGK hesabıyla ya da SAP HR yazımıyla test yapılmadı. Aşağıdaki A4H sonuçları ve ekran görüntüleri önceki sürümün kanıtlarıdır.
+Yerel statik kontrollerde abaplint v700 ve `tools/chk700.py` 0 bulgu verdi, 72 sütunu aşan ABAP kaynak satırı bulunmadı. İstemci, SOAP, yardımcı işlevler, Liste ve Onay sınıflarının taklit backend ile izole open-abap transpiler çalıştırmasında seçilen 48 testin tamamı geçti.
+
+### SAP ortamında doğrulama
+
+A4H/001’de (SAP_BASIS 816) değişen include ve iki rapor birlikte etkinleştirildi. Beş etkin ABAP kaynağı `13453017626fe6445c72c7c2442cb6711bf8476a` commit’i ile karşılaştırıldı ve satır sonlarıyla sondaki boşluklar normalize edildikten sonra eşleşti.
+
+| Rapor | Geçen ABAP Unit testleri |
+|---|---:|
+| `ZCHE_VIZITE_SETUP` | 48/48 |
+| `ZCHE_VIZITE` | 42/42 |
+| `ZCHE_VIZITE_HR` | 47/47 |
+| `ZCHE_VIZITE_ONAY` | 48/48 |
+| Toplam çalıştırma | 185/185 |
+
+38 ortak test bir kez sayıldığında toplam 71 tekil test geçti. A4H sözdizimi kontrolü mevcut POSIX regex uyarılarını ve regresyon testinde kasıtlı olarak geçersiz kullanılan tarih sabitine ilişkin uyarıyı verdi, hata bulunmadı. Bu değişiklik için gerçek SGK hesabıyla ya da SAP HR yazımıyla test yapılmadı. Aşağıdaki önceki A4H sonuçları ve ekran görüntüleri tarihsel kanıtlardır.
 
 ## Önceki sürüm (0.1.1)
 

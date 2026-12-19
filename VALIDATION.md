@@ -6,7 +6,21 @@
 
 The retired direct national-ID search is replaced by a single open-date query with local exact filtering. Regression coverage in the embedded ABAP Unit source includes date-response parsing, an exact match against another ID with the same masked form, a filtered miss, raw limit at 100 and reset at 99, omitted versus explicitly empty filters, invalid cutoff and ID before login, date-only request payload, quota errors without retries and report-ID selection limited to filtered results.
 
-Local checks passed with zero abaplint v700 findings, zero `tools/chk700.py` findings and no source lines over 72 columns. The updated tests and the coordinated activation of the include and reports in SAP still require execution on the target system. No live SGK account or SAP HR write was tested for this change. The prior A4H results and screenshots below remain historical evidence.
+Local checks passed with zero abaplint v700 findings, zero `tools/chk700.py` findings and no source lines over 72 columns. An isolated open-abap transpilation of the client, SOAP, utilities, listing and notification classes with a fake backend passed all 48 selected tests.
+
+### Native SAP verification
+
+On A4H/001 (SAP_BASIS 816), the changed include and both changed reports were activated together. All five active ABAP sources were compared with commit `13453017626fe6445c72c7c2442cb6711bf8476a` and matched after normalizing line endings and trailing whitespace.
+
+| Report | Native ABAP Unit tests passed |
+|---|---:|
+| `ZCHE_VIZITE_SETUP` | 48/48 |
+| `ZCHE_VIZITE` | 42/42 |
+| `ZCHE_VIZITE_HR` | 47/47 |
+| `ZCHE_VIZITE_ONAY` | 48/48 |
+| Total executions | 185/185 |
+
+The 38 shared tests are counted once for a total of 71 distinct tests. A4H syntax checks reported existing POSIX regex warnings and a warning for the deliberately invalid date literal used in a regression test, with no errors. No live SGK account or SAP HR write was tested for this change. The earlier A4H results and screenshots below remain historical evidence.
 
 ## Prior version (0.1.1)
 

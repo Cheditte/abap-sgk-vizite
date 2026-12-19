@@ -82,7 +82,7 @@ SE38’de listedeki sırayla nesne oluşturun, ilgili kaynağı kopyalayıp yap�
 | [`ZCHE_VIZITE_HR`](src/zche_vizite_hr.prog.abap) | Yürütülebilir rapor | SGK Vizite: raporları PA2001'e yaz | SAP HR ve PA2001 devamsızlık yazımı. |
 | [`ZCHE_VIZITE_ONAY`](src/zche_vizite_onay.prog.abap) | Yürütülebilir rapor | SGK Vizite: çalışmazlık bildirimi | Bildirim, personelim değildir ve iptal. |
 
-ADT’de include için “used in multiple master programs” hatası çıkarsa include’u bir raporla birlikte etkinleştirin. SE38’de raporu seçip **Program → Yürüt → Birim testleri** ile testleri açın. Önceki 0.1.1 kaynağı için A4H’de dört raporda ortak testler bir kez sayıldığında 68 test geçti. Mevcut kurulumu güncellerken include, Liste ve Onay raporlarını birlikte güncelleyin, etkinleştirin ve kullanmadan önce hedef SAP sisteminde testleri çalıştırın. [Doğrulama](VALIDATION.tr.md)
+ADT’de include için “used in multiple master programs” hatası çıkarsa include’u bir raporla birlikte etkinleştirin. SE38’de raporu seçip **Program → Yürüt → Birim testleri** ile testleri açın. Güncel değişiklik için A4H’de dört raporda ortak testler bir kez sayıldığında 71 test geçti. Mevcut kurulumu güncellerken include, Liste ve Onay raporlarını birlikte güncelleyin, etkinleştirin ve kullanmadan önce hedef SAP sisteminde testleri çalıştırın. [Doğrulama](VALIDATION.tr.md)
 
 ## 3. STRUST ile SGK sertifikasına güvenin
 

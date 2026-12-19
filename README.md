@@ -31,7 +31,7 @@ Copy the `ZCHE_VIZITE_CORE` include into SE38, followed by `ZCHE_VIZITE_SETUP` a
 
 ![Turkish setup fields and absence settings in A4H](docs/img/S02-kurulum.png)
 
-For the earlier 0.1.1 source, all five objects were activated on A4H/001 and 68 distinct ABAP Unit tests passed on SAP_BASIS 816. The current change adds regression coverage, with SAP activation and ABAP Unit execution pending. The source targets SAP_BASIS 7.00 syntax and fits within 72 columns. SAP HR writes require a system with HR installed.
+All five source objects were verified active on A4H/001 (SAP_BASIS 816). The current change passed 71 distinct native ABAP Unit tests and 48 selected local transpiler tests. The source targets SAP_BASIS 7.00 syntax and fits within 72 columns. SAP HR writes require a system with HR installed.
 
 [Design](DESIGN.md) · [Changes](CHANGELOG.md) · [MIT](LICENSE)
 

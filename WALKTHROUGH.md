@@ -82,7 +82,7 @@ In SE38, create the objects in the order below, paste the corresponding source a
 | [`ZCHE_VIZITE_HR`](src/zche_vizite_hr.prog.abap) | Executable report | SGK Vizite: raporları PA2001'e yaz | SAP HR and PA2001 absence writes. |
 | [`ZCHE_VIZITE_ONAY`](src/zche_vizite_onay.prog.abap) | Executable report | SGK Vizite: çalışmazlık bildirimi | Notification, not my employee and cancellation. |
 
-If ADT shows “used in multiple master programs,” activate the include together with one report. In SE38, choose a report and run **Program → Execute → Unit Tests**. For the previous 0.1.1 source, A4H passed 68 distinct tests across the four reports after counting shared tests once. Upgrade the include, List and Notification reports together, then activate and run the tests on the target SAP system before use. [Validation](VALIDATION.md)
+If ADT shows “used in multiple master programs,” activate the include together with one report. In SE38, choose a report and run **Program → Execute → Unit Tests**. For the current change, A4H passed 71 distinct tests across the four reports after counting shared tests once. Upgrade the include, List and Notification reports together, then activate and run the tests on the target SAP system before use. [Validation](VALIDATION.md)
 
 ## 3. Set up certificate trust in STRUST
 

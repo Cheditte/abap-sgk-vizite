@@ -31,7 +31,7 @@ SGK, işveren başına son 24 saatte en fazla iki açık rapor sorgusuna izin ve
 
 ![A4H’de Türkçe kurulum alanları ve devamsızlık ayarları](docs/img/S02-kurulum.png)
 
-Önceki 0.1.1 kaynağı için A4H/001’de beş nesne etkinleştirildi ve SAP_BASIS 816’da 68 tekil ABAP Unit testi geçti. Güncel değişiklik regresyon testleri içeriyor, SAP aktivasyonu ve ABAP Unit çalıştırması bekliyor. Kaynak SAP_BASIS 7.00 sözdizimini hedefler ve 72 sütun sınırına uyar. SAP HR yazımı için HR içeren bir sistem gerekir.
+A4H/001’de (SAP_BASIS 816) beş kaynak nesnesinin etkin olduğu doğrulandı. Güncel değişiklik için SAP ortamında 71 tekil ABAP Unit testi ve yerel transpiler ortamında 48 seçilmiş test geçti. Kaynak SAP_BASIS 7.00 sözdizimini hedefler ve 72 sütun sınırına uyar. SAP HR yazımı için HR içeren bir sistem gerekir.
 
 [Tasarım](DESIGN.md) · [Sürüm notları](CHANGELOG.md) · [MIT](LICENSE)
 
