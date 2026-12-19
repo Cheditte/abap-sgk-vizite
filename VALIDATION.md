@@ -2,7 +2,7 @@
 
 [English](VALIDATION.md) · [Türkçe](VALIDATION.tr.md)
 
-## Current unreleased change
+## Version 0.1.2
 
 The retired direct national-ID search is replaced by a single open-date query with local exact filtering. Regression coverage in the embedded ABAP Unit source includes date-response parsing, an exact match against another ID with the same masked form, a filtered miss, raw limit at 100 and reset at 99, omitted versus explicitly empty filters, invalid cutoff and ID before login, date-only request payload, quota errors without retries and report-ID selection limited to filtered results.
 
@@ -10,7 +10,7 @@ Local checks passed with zero abaplint v700 findings, zero `tools/chk700.py` fin
 
 ### Native SAP verification
 
-On A4H/001 (SAP_BASIS 816), the changed include and both changed reports were activated together. All five active ABAP sources were compared with commit `13453017626fe6445c72c7c2442cb6711bf8476a` and matched after normalizing line endings and trailing whitespace.
+On A4H/001 (SAP_BASIS 816), the changed include and both changed reports were activated together. All five active ABAP sources were compared with commit `13453017626fe6445c72c7c2442cb6711bf8476a` and matched after normalizing line endings and trailing whitespace. The release preparation subsequently updated the version labels and the unused version constant, with no change to the tested logic.
 
 | Report | Native ABAP Unit tests passed |
 |---|---:|

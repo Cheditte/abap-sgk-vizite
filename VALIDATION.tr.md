@@ -2,7 +2,7 @@
 
 [English](VALIDATION.md) · [Türkçe](VALIDATION.tr.md)
 
-## Yayınlanmamış güncel değişiklik
+## 0.1.2 sürümü
 
 Kapatılan doğrudan TC sorgusu, tek açık rapor tarih sorgusu ve yerel tam TC filtresiyle değiştirildi. Kaynağa gömülü ABAP Unit regresyon testleri tarih sorgusu yanıtının ayrıştırılmasını, aynı maskeli biçime sahip farklı TC numarası karşısında tam eşleşmeyi, eşleşme bulunamamasını, 100 ham kayıt uyarısı ve 99 kayıtta sıfırlanmasını, filtrenin verilmemesi ile boş verilmesi arasındaki farkı, giriş öncesi geçersiz tarih ve TC denetimini, yalnız tarih içeren sorgu gövdesini, kota hatalarında tekrar sorgu yapılmamasını ve süzülmüş raporlardan ID seçilmesini kapsıyor.
 
@@ -10,7 +10,7 @@ Yerel statik kontrollerde abaplint v700 ve `tools/chk700.py` 0 bulgu verdi, 72 s
 
 ### SAP ortamında doğrulama
 
-A4H/001’de (SAP_BASIS 816) değişen include ve iki rapor birlikte etkinleştirildi. Beş etkin ABAP kaynağı `13453017626fe6445c72c7c2442cb6711bf8476a` commit’i ile karşılaştırıldı ve satır sonlarıyla sondaki boşluklar normalize edildikten sonra eşleşti.
+A4H/001’de (SAP_BASIS 816) değişen include ve iki rapor birlikte etkinleştirildi. Beş etkin ABAP kaynağı `13453017626fe6445c72c7c2442cb6711bf8476a` commit’i ile karşılaştırıldı ve satır sonlarıyla sondaki boşluklar normalize edildikten sonra eşleşti. Sürüm hazırlığında yalnız sürüm etiketleri ve kullanılmayan sürüm sabiti güncellendi, test edilen iş mantığı korundu.
 
 | Rapor | Geçen ABAP Unit testleri |
 |---|---:|

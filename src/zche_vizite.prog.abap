@@ -1,6 +1,6 @@
 *&---------------------------------------------------------------------*
 *& ZCHE_VIZITE: SGK Vizite raporlarini listeler
-*& abap-sgk-vizite 0.1.0, https://github.com/Cheditte/abap-sgk-vizite
+*& abap-sgk-vizite 0.1.2, https://github.com/Cheditte/abap-sgk-vizite
 *& MIT License, Copyright (c) 2026 Ali Emre Altuntas
 *&---------------------------------------------------------------------*
 *& Kurulum: once include ZCHE_VIZITE_CORE, sonra SE38'de yeni bir

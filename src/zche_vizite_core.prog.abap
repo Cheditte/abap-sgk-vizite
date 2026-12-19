@@ -1,6 +1,6 @@
 *&---------------------------------------------------------------------*
 *& ZCHE_VIZITE_CORE: SGK Vizite web servisi, ortak cekirdek (INCLUDE)
-*& abap-sgk-vizite 0.1.0, https://github.com/Cheditte/abap-sgk-vizite
+*& abap-sgk-vizite 0.1.2, https://github.com/Cheditte/abap-sgk-vizite
 *& MIT License, Copyright (c) 2026 Ali Emre Altuntas
 *&---------------------------------------------------------------------*
 *& Kurulum: SE38'de ZCHE_VIZITE_CORE adli "Include program" acin, bu
@@ -33,7 +33,7 @@
 *----------------------------------------------------------------------*
 INTERFACE LIF_VIZITE.
 
-  CONSTANTS: VERSION                 TYPE STRING VALUE `0.1.0`,
+  CONSTANTS: VERSION                 TYPE STRING VALUE `0.1.2`,
              DEFAULT_DESTINATION     TYPE RFCDEST VALUE 'ZCHE_VIZITE',
              DEFAULT_KEY_DESTINATION TYPE RFCDEST
                                      VALUE 'ZCHE_VIZITE_KEY',
